@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.vmerp.business.chm.parish_mgm.parish_reg.ParishRegMapper">
+
+	<!-- 교구 트리 평면 목록 : vm-tree 가 PR_PARISH_CD 로 계층을 만든다 -->
+	<select id="selectParishList" resultType="erpmap">
+	/* ParishRegMapper.xml | selectParishList */
+    SELECT A.CORP_CD
+         , A.PARISH_CD
+         , A.PARISH_NM
+         , A.PR_PARISH_CD
+         , (SELECT P.PARISH_NM FROM CHM_PARISH P WHERE P.CORP_CD = A.CORP_CD AND P.PARISH_CD = A.PR_PARISH_CD) AS PR_PARISH_NM
+         , A.PARISH_LV
+         , A.LEADER_CUST_CD
+         , (SELECT C.CUST_NM FROM CMM_CUST C WHERE C.CORP_CD = A.CORP_CD AND C.CUST_CD = A.LEADER_CUST_CD) AS LEADER_CUST_NM
+         , A.PASTOR_EMP_NO
+         , (SELECT M.EMP_NM FROM CMM_EMP M WHERE M.CORP_CD = A.CORP_CD AND M.EMP_NO = A.PASTOR_EMP_NO) AS PASTOR_EMP_NM
+         , A.SORT_SEQ
+         , A.USE_YN
+         , A.REMARK_TXT
+         , LEVEL AS LV
+         , (SELECT COUNT(*) FROM CHM_MEMBER_EXT E
+             WHERE E.CORP_CD = A.CORP_CD
+               AND E.MEMBER_ST IN ('10','20','25')
+               AND E.PARISH_CD IN (SELECT X.PARISH_CD FROM CHM_PARISH X
+                                    START WITH X.CORP_CD = A.CORP_CD AND X.PARISH_CD = A.PARISH_CD
+                                  CONNECT BY PRIOR X.PARISH_CD = X.PR_PARISH_CD AND X.CORP_CD = A.CORP_CD)) AS MEMBER_CNT
+         , COALESCE((SELECT USER_NM FROM SYS_USER C WHERE C.USER_ID = A.INSERT_USER_ID AND C.CORP_CD = A.CORP_CD),A.INSERT_USER_ID) AS INSERT_USER_NM
+         , A.INSERT_DATETIME
+         , COALESCE((SELECT USER_NM FROM SYS_USER C WHERE C.USER_ID = A.UPDATE_USER_ID AND C.CORP_CD = A.CORP_CD),A.UPDATE_USER_ID) AS UPDATE_USER_NM
+         , A.UPDATE_DATETIME
+      FROM CHM_PARISH A
+     WHERE A.CORP_CD = #{corpCd}
+    <if test="useYn != null and useYn != ''">
+       AND A.USE_YN = #{useYn}
+    </if>
+     START WITH A.PR_PARISH_CD IS NULL
+   CONNECT BY PRIOR A.PARISH_CD = A.PR_PARISH_CD AND A.CORP_CD = #{corpCd}
+     ORDER SIBLINGS BY A.SORT_SEQ, A.PARISH_CD
+	</select>
+
+	<select id="selectParishCheck" resultType="map">
+	/* ParishRegMapper.xml | selectParishCheck */
+    SELECT A.PARISH_CD
+      FROM CHM_PARISH A
+     WHERE A.CORP_CD = #{corpCd}
+       AND A.PARISH_CD = #{parishCd}
+	</select>
+
+	<select id="selectChildCount" resultType="int">
+	/* ParishRegMapper.xml | selectChildCount */
+    SELECT COUNT(*)
+      FROM CHM_PARISH A
+     WHERE A.CORP_CD = #{corpCd}
+       AND A.PR_PARISH_CD = #{parishCd}
+	</select>
+
+	<select id="selectMemberCount" resultType="int">
+	/* ParishRegMapper.xml | selectMemberCount */
+    SELECT COUNT(*)
+      FROM CHM_MEMBER_EXT E
+     WHERE E.CORP_CD = #{corpCd}
+       AND E.PARISH_CD = #{parishCd}
+	</select>
+
+	<insert id="insertParish">
+	/* ParishRegMapper.xml | insertParish */
+    INSERT INTO CHM_PARISH (
+           CORP_CD, PARISH_CD, PARISH_NM, PR_PARISH_CD, PARISH_LV, LEADER_CUST_CD, PASTOR_EMP_NO
+         , SORT_SEQ, USE_YN, REMARK_TXT
+         , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME
+    ) VALUES (
+           #{corpCd}, #{parishCd}, #{parishNm}, #{prParishCd}, COALESCE(#{parishLv}, 1), #{leaderCustCd}, #{pastorEmpNo}
+         , COALESCE(#{sortSeq}, 0), COALESCE(#{useYn}, '1'), #{remarkTxt}
+         , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP
+    )
+	</insert>
+
+	<update id="updateParish">
+	/* ParishRegMapper.xml | updateParish */
+    UPDATE CHM_PARISH
+       SET PARISH_NM       = #{parishNm}
+         , PR_PARISH_CD    = #{prParishCd}
+         , PARISH_LV       = COALESCE(#{parishLv}, 1)
+         , LEADER_CUST_CD  = #{leaderCustCd}
+         , PASTOR_EMP_NO   = #{pastorEmpNo}
+         , SORT_SEQ        = COALESCE(#{sortSeq}, 0)
+         , USE_YN          = COALESCE(#{useYn}, '1')
+         , REMARK_TXT      = #{remarkTxt}
+         , UPDATE_USER_ID  = #{updateUserId}
+         , UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHERE CORP_CD = #{corpCd}
+       AND PARISH_CD = #{parishCd}
+	</update>
+
+	<delete id="deleteParish">
+	/* ParishRegMapper.xml | deleteParish */
+    DELETE FROM CHM_PARISH
+     WHERE CORP_CD = #{corpCd}
+       AND PARISH_CD = #{parishCd}
+	</delete>
+
+	<!-- 선택 노드와 그 하위에 소속된 교인 -->
+	<select id="selectParishMemberList" resultType="erpmap">
+	/* ParishRegMapper.xml | selectParishMemberList */
+    SELECT E.CORP_CD
+         , E.CUST_CD
+         , B.CUST_NM
+         , E.PARISH_CD
+         , P.PARISH_NM
+         , E.POSITION_CD
+         , (SELECT C.COMCD_NM FROM SYS_CODE C WHERE C.CLASS_CD = 'CHM002' AND C.COMCD_CD = E.POSITION_CD) AS POSITION_NM
+         , E.MEMBER_ST
+         , (SELECT C.COMCD_NM FROM SYS_CODE C WHERE C.CLASS_CD = 'CHM003' AND C.COMCD_CD = E.MEMBER_ST) AS MEMBER_ST_NM
+         , E.BIRTH_DT
+         , CASE WHEN E.BIRTH_DT IS NULL THEN NULL
+                ELSE TRUNC(MONTHS_BETWEEN(TRUNC(SYSDATE), E.BIRTH_DT) / 12) END AS AGE
+         , B.HO_MOBIL_NO
+         , (SELECT MAX(T.ATTEND_DT) FROM CHM_ATTEND T
+             WHERE T.CORP_CD = E.CORP_CD AND T.CUST_CD = E.CUST_CD AND T.ATTEND_YN = '1') AS LAST_ATTEND_DT
+         , '0' AS CHK
+      FROM CHM_MEMBER_EXT E
+           INNER JOIN CMM_CUST B
+                   ON E.CORP_CD = B.CORP_CD
+                  AND E.CUST_CD = B.CUST_CD
+           LEFT OUTER JOIN CHM_PARISH P
+                   ON E.CORP_CD = P.CORP_CD
+                  AND E.PARISH_CD = P.PARISH_CD
+     WHERE E.CORP_CD = #{corpCd}
+       AND E.MEMBER_ST IN ('10','20','25')
+    <choose>
+      <when test="parishCd != null and parishCd != '' and parishCd != '_root_'">
+       AND E.PARISH_CD IN (SELECT X.PARISH_CD FROM CHM_PARISH X
+                            START WITH X.CORP_CD = #{corpCd} AND X.PARISH_CD = #{parishCd}
+                          CONNECT BY PRIOR X.PARISH_CD = X.PR_PARISH_CD AND X.CORP_CD = #{corpCd})
+      </when>
+      <when test="unassignedYn != null and unassignedYn == '1'">
+       AND E.PARISH_CD IS NULL
+      </when>
+    </choose>
+     ORDER BY P.SORT_SEQ, E.PARISH_CD, E.POSITION_CD, B.CUST_NM
+	</select>
+
+	<update id="updateMemberParish">
+	/* ParishRegMapper.xml | updateMemberParish */
+    UPDATE CHM_MEMBER_EXT
+       SET PARISH_CD       = #{parishCd}
+         , UPDATE_USER_ID  = #{updateUserId}
+         , UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHERE CORP_CD = #{corpCd}
+       AND CUST_CD IN
+    <foreach collection="custCdList" item="c" open="(" separator="," close=")">
+       #{c}
+    </foreach>
+	</update>
+</mapper>

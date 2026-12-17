@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.vmerp.business.chm.parish_mgm.attend_reg.AttendRegMapper">
+
+	<!-- 소속 교인 전원 + 해당 예배 출석 + 최근 3주 출석 + 연속 결석 주수 -->
+	<select id="selectAttendList" resultType="erpmap">
+	/* AttendRegMapper.xml | selectAttendList */
+    SELECT E.CORP_CD
+         , #{attendDt}  AS ATTEND_DT
+         , #{worshipCd} AS WORSHIP_CD
+         , E.CUST_CD
+         , B.CUST_NM
+         , E.PARISH_CD
+         , P.PARISH_NM
+         , E.POSITION_CD
+         , (SELECT C.COMCD_NM FROM SYS_CODE C WHERE C.CLASS_CD = 'CHM002' AND C.COMCD_CD = E.POSITION_CD) AS POSITION_NM
+         , COALESCE(T.ATTEND_YN, '0') AS ATTEND_YN
+         , T.CHECKIN_TP
+         , T.CHECKIN_TIME
+         , T.REMARK_TXT
+         , CASE WHEN T.CUST_CD IS NULL THEN '0' ELSE '1' END AS SAVED_YN
+         /* 최근 3주 같은 예배 출석 (주 단위 -7, -14, -21) */
+         , (SELECT MAX(X.ATTEND_YN) FROM CHM_ATTEND X WHERE X.CORP_CD = E.CORP_CD AND X.CUST_CD = E.CUST_CD AND X.WORSHIP_CD = #{worshipCd} AND X.ATTEND_DT = #{attendDt} - 7)  AS W1_YN
+         , (SELECT MAX(X.ATTEND_YN) FROM CHM_ATTEND X WHERE X.CORP_CD = E.CORP_CD AND X.CUST_CD = E.CUST_CD AND X.WORSHIP_CD = #{worshipCd} AND X.ATTEND_DT = #{attendDt} - 14) AS W2_YN
+         , (SELECT MAX(X.ATTEND_YN) FROM CHM_ATTEND X WHERE X.CORP_CD = E.CORP_CD AND X.CUST_CD = E.CUST_CD AND X.WORSHIP_CD = #{worshipCd} AND X.ATTEND_DT = #{attendDt} - 21) AS W3_YN
+         /* 연속 결석 주수 : 예배일 이전 최근 출석일부터 몇 주 지났는지 (출석 기록 없으면 NULL) */
+         , (SELECT TRUNC((#{attendDt} - MAX(X.ATTEND_DT)) / 7)
+              FROM CHM_ATTEND X
+             WHERE X.CORP_CD = E.CORP_CD AND X.CUST_CD = E.CUST_CD AND X.ATTEND_YN = '1'
+               AND X.ATTEND_DT <![CDATA[ < ]]> #{attendDt}) AS ABSENT_WEEKS
+      FROM CHM_MEMBER_EXT E
+           INNER JOIN CMM_CUST B
+                   ON E.CORP_CD = B.CORP_CD
+                  AND E.CUST_CD = B.CUST_CD
+           LEFT OUTER JOIN CHM_PARISH P
+                   ON E.CORP_CD = P.CORP_CD
+                  AND E.PARISH_CD = P.PARISH_CD
+           LEFT OUTER JOIN CHM_ATTEND T
+                   ON E.CORP_CD = T.CORP_CD
+                  AND E.CUST_CD = T.CUST_CD
+                  AND T.ATTEND_DT = #{attendDt}
+                  AND T.WORSHIP_CD = #{worshipCd}
+     WHERE E.CORP_CD = #{corpCd}
+       AND E.MEMBER_ST IN ('10','20','25')
+    <if test="parishCd != null and parishCd != ''">
+       AND E.PARISH_CD IN (SELECT X.PARISH_CD FROM CHM_PARISH X
+                            START WITH X.CORP_CD = #{corpCd} AND X.PARISH_CD = #{parishCd}
+                          CONNECT BY PRIOR X.PARISH_CD = X.PR_PARISH_CD AND X.CORP_CD = #{corpCd})
+    </if>
+    <if test="custNm != null and custNm != ''">
+       AND B.CUST_NM LIKE '%' || #{custNm} || '%'
+    </if>
+    <if test="attendOnlyYn != null and attendOnlyYn == '1'">
+       AND T.ATTEND_YN = '1'
+    </if>
+     ORDER BY P.SORT_SEQ, E.PARISH_CD, E.POSITION_CD, B.CUST_NM
+	</select>
+
+	<select id="selectAttendSummary" resultType="erpmap">
+	/* AttendRegMapper.xml | selectAttendSummary */
+    SELECT COUNT(*) AS TARGET_CNT
+         , SUM(CASE WHEN T.ATTEND_YN = '1' THEN 1 ELSE 0 END) AS ATTEND_CNT
+         , SUM(CASE WHEN T.ATTEND_YN = '1' AND T.CHECKIN_TP = '20' THEN 1 ELSE 0 END) AS QR_CNT
+         , SUM(CASE WHEN COALESCE(T.ATTEND_YN, '0') = '0'
+                     AND NOT EXISTS (SELECT 1 FROM CHM_ATTEND X
+                                      WHERE X.CORP_CD = E.CORP_CD AND X.CUST_CD = E.CUST_CD AND X.ATTEND_YN = '1'
+                                        AND X.ATTEND_DT <![CDATA[ >= ]]> #{attendDt} - 21 AND X.ATTEND_DT <![CDATA[ < ]]> #{attendDt})
+                    THEN 1 ELSE 0 END) AS LONG_ABSENT_CNT
+      FROM CHM_MEMBER_EXT E
+           LEFT OUTER JOIN CHM_ATTEND T
+                   ON E.CORP_CD = T.CORP_CD
+                  AND E.CUST_CD = T.CUST_CD
+                  AND T.ATTEND_DT = #{attendDt}
+                  AND T.WORSHIP_CD = #{worshipCd}
+     WHERE E.CORP_CD = #{corpCd}
+       AND E.MEMBER_ST IN ('10','20','25')
+    <if test="parishCd != null and parishCd != ''">
+       AND E.PARISH_CD IN (SELECT X.PARISH_CD FROM CHM_PARISH X
+                            START WITH X.CORP_CD = #{corpCd} AND X.PARISH_CD = #{parishCd}
+                          CONNECT BY PRIOR X.PARISH_CD = X.PR_PARISH_CD AND X.CORP_CD = #{corpCd})
+    </if>
+	</select>
+
+	<update id="mergeAttend">
+	/* AttendRegMapper.xml | mergeAttend */
+    MERGE INTO CHM_ATTEND T
+    USING (SELECT #{corpCd} AS CORP_CD, #{attendDt} AS ATTEND_DT, #{worshipCd} AS WORSHIP_CD, #{custCd} AS CUST_CD FROM DUAL) S
+       ON (T.CORP_CD = S.CORP_CD AND T.ATTEND_DT = S.ATTEND_DT AND T.WORSHIP_CD = S.WORSHIP_CD AND T.CUST_CD = S.CUST_CD)
+     WHEN MATCHED THEN
+          UPDATE SET T.ATTEND_YN       = #{attendYn}
+                   , T.CHECKIN_TP      = #{checkinTp}
+                   , T.CHECKIN_TIME    = #{checkinTime}
+                   , T.REMARK_TXT      = #{remarkTxt}
+                   , T.UPDATE_USER_ID  = #{updateUserId}
+                   , T.UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHEN NOT MATCHED THEN
+          INSERT (CORP_CD, ATTEND_DT, WORSHIP_CD, CUST_CD, ATTEND_YN, CHECKIN_TP, CHECKIN_TIME, PARISH_CD, REMARK_TXT
+                , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME)
+          VALUES (#{corpCd}, #{attendDt}, #{worshipCd}, #{custCd}, #{attendYn}, #{checkinTp}, #{checkinTime}, #{parishCd}, #{remarkTxt}
+                , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP)
+	</update>
+</mapper>
