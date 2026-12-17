@@ -1,0 +1,73 @@
+<div ng-controller="OfferingQuickRegController as vm" data-ng-init="vm.vmInit(menu)"><!-- 교회 ERP 헌금 봉투 빠른 입력 (REQ-DON-F-004) : fim/spns-mgm/donation-reg 그리드 입력 패턴 -->
+    <vm-form-title title="{{ '조회조건' | translate }}">
+        <vm-form-group>
+            <vm-form-label require-mark>{{ '헌금일' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-datepicker ng-model="vm.condData.supportDt" type="Date"></vm-datepicker>
+            </vm-form-control>
+            <vm-form-label require-mark>{{ '예배' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-combo option-first="choose" table-id="SYS_CODE" code="CHM006" ng-model="vm.condData.worshipCd"></vm-combo>
+            </vm-form-control>
+            <vm-form-label>{{ '묶음번호' | translate }}</vm-form-label>
+            <vm-form-control>
+                <input type="text" class="form-control width-120" ng-model="vm.condData.batchNo" maxlength="20" placeholder="예: B01">
+            </vm-form-control>
+        </vm-form-group>
+        <vm-form-group>
+            <vm-form-label>{{ '기본 헌금종류' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-combo option-first="choose" table-id="CHM_OFFERING_TP" ng-model="vm.condData.defaultOfferingCd"></vm-combo>
+            </vm-form-control>
+            <vm-form-label>{{ '기본 수단' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-combo option-first="choose" table-id="SYS_CODE" code="SFI041" ng-model="vm.condData.defaultDepositMethodTp"></vm-combo>
+            </vm-form-control>
+            <vm-form-label></vm-form-label>
+            <vm-form-control>
+                <span>{{ '건수' | translate }} <b>{{vm.summary.total.rowCnt | number}}</b> /
+                    {{ '합계' | translate }} <b class="text-primary">{{vm.summary.total.totalAmt | number}}</b>원 /
+                    {{ '미매칭' | translate }} <b class="text-danger">{{vm.summary.total.unmatchedCnt | number}}</b> /
+                    {{ '무기명' | translate }} <b>{{vm.summary.total.unsignedCnt | number}}</b>
+                    <span class="label label-danger m-l-10" ng-show="vm.summary.closeYn == '1'">{{ '주차 마감됨' | translate }}</span></span>
+            </vm-form-control>
+        </vm-form-group>
+    </vm-form-title>
+
+    <div class="row">
+        <div class="col-md-9">
+            <vm-grid vm="vm" control-name="flex" vm-grid-form-id="flexForm" vm-title="{{ '헌금 입력 (Enter: 다음 봉투)' | translate }}" is-read-only="false">
+                <wj-flex-grid-column binding="corpCd" visible="false" default-value="{{vmerp.corpCd()}}"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="supportDt" visible="false" data-type="Date"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="supportSeq" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="worshipCd" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="batchNo" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="slipNo" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="uoaCd" visible="false" default-value="{{vmerp.uoaCd()}}"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="regDt" visible="false" data-type="Date"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="regDeptCd" visible="false" default-value="{{vmerp.deptCd()}}"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="regEmpNo" visible="false" default-value="{{vmerp.empNo()}}"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="envelopeNo" header="{{ '봉투번호' | translate }}" width="80" vm-maxlength="20"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="custCdSponsor" header="{{ '교인코드' | translate }}" width="100" vm-popup-popup-name="custSearchPopup" vm-popup-code-model="custCdSponsor" vm-popup-name-model="sponsorNm" vm-popup-vm-popup-model="popupOptionCustCd"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="sponsorNm" header="{{ '교인명' | translate }}" width="100"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="parishNm" header="{{ '교구' | translate }}" width="110" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="unsignedYn" header="{{ '무기명' | translate }}" width="60" data-type="Boolean" input-type="Checkbox" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="offeringCd" header="{{ '헌금종류' | translate }}" width="130" data-map="[{t:'CHM_OFFERING_TP'}]" vm-required></wj-flex-grid-column>
+                <wj-flex-grid-column binding="supportAmt" header="{{ '금액' | translate }}" width="110" data-type="Number" format="n0" css-class="right" vm-required></wj-flex-grid-column>
+                <wj-flex-grid-column binding="depositMethodTp" header="{{ '수단' | translate }}" width="90" data-map="[{t:'SYS_CODE', c:'SFI041'}]" css-class="center" vm-required></wj-flex-grid-column>
+                <wj-flex-grid-column binding="memoTxt" header="{{ '메모' | translate }}" width="180" vm-maxlength="200"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="closeYear" header="{{ '연도' | translate }}" width="60" css-class="center" vm-readonly="true" vm-is-col-pick="true" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="closeWeek" header="{{ '주차' | translate }}" width="60" css-class="center" vm-readonly="true" vm-is-col-pick="true" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="insertUserNm" header="{{ '등록자' | translate }}" width="100" vm-readonly="true" vm-is-col-pick="true" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="insertDatetime" header="{{ '등록일시' | translate }}" width="150" data-type="Date" format="{{gettextCatalog.getString('datetime')}}" vm-readonly="true" vm-is-col-pick="true" visible="false"></wj-flex-grid-column>
+            </vm-grid>
+        </div>
+        <div class="col-md-3">
+            <vm-grid vm="vm" control-name="flexSum" vm-title="{{ '종류별 소계' | translate }}" is-read-only="true" allow-add-new="false" vm-filter="false">
+                <wj-flex-grid-column binding="offeringNm" header="{{ '헌금종류' | translate }}" width="*"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="rowCnt" header="{{ '건수' | translate }}" width="60" data-type="Number" format="n0" css-class="right" aggregate="Sum"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="totalAmt" header="{{ '금액' | translate }}" width="100" data-type="Number" format="n0" css-class="right" aggregate="Sum"></wj-flex-grid-column>
+            </vm-grid>
+        </div>
+    </div>
+</div>

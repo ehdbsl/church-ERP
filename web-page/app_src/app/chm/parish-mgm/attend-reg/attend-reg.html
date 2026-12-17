@@ -1,0 +1,60 @@
+<div ng-controller="AttendRegController as vm" data-ng-init="vm.vmInit(menu)"><!-- 교회 ERP 예배별 출석 입력 (REQ-ORG-F-002) -->
+    <vm-form-title title="{{ '조회조건' | translate }}">
+        <vm-form-group>
+            <vm-form-label require-mark>{{ '예배일' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-datepicker ng-model="vm.condData.attendDt" type="Date"></vm-datepicker>
+            </vm-form-control>
+            <vm-form-label require-mark>{{ '예배' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-combo option-first="choose" table-id="SYS_CODE" code="CHM006" ng-model="vm.condData.worshipCd"></vm-combo>
+            </vm-form-control>
+            <vm-form-label>{{ '교구·구역·셀' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-combo option-first="all" table-id="CHM_PARISH" ng-model="vm.condData.parishCd"></vm-combo>
+            </vm-form-control>
+        </vm-form-group>
+        <vm-form-group>
+            <vm-form-label>{{ '교인명' | translate }}</vm-form-label>
+            <vm-form-control>
+                <input type="text" class="form-control" ng-model="vm.condData.custNm" ng-keydown="$event.keyCode == 13 && vm.query()">
+            </vm-form-control>
+            <vm-form-label></vm-form-label>
+            <vm-form-control colspan="3">
+                <label class="checkbox-inline"><input type="checkbox" ng-model="vm.condData.attendOnlyYn" ng-true-value="'1'" ng-false-value="'0'"> {{ '출석자만' | translate }}</label>
+                <span class="m-l-15">{{ '대상' | translate }} <b>{{vm.summary.targetCnt | number}}</b>명 /
+                    {{ '출석' | translate }} <b class="text-primary">{{vm.summary.attendCnt | number}}</b>명 /
+                    QR <b>{{vm.summary.qrCnt | number}}</b> /
+                    {{ '4주 연속 결석 후보' | translate }} <b class="text-danger">{{vm.summary.longAbsentCnt | number}}</b>명</span>
+            </vm-form-control>
+        </vm-form-group>
+    </vm-form-title>
+
+    <div class="row">
+        <div class="col-md-12">
+            <div class="btn-group pull-right m-b-5">
+                <button class="btn" type="button" ng-click="vm.checkAll(true)">{{ '전체 출석' | translate }}</button>
+                <button class="btn" type="button" ng-click="vm.checkAll(false)">{{ '전체 해제' | translate }}</button>
+            </div>
+            <vm-grid vm="vm" control-name="flex" vm-grid-form-id="flexForm" vm-title="{{ '출석부' | translate }}" is-read-only="false" allow-add-new="false">
+                <wj-flex-grid-column binding="corpCd" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="attendDt" visible="false" data-type="Date"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="worshipCd" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="parishCd" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="savedYn" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="attendYn" header="{{ '출석' | translate }}" width="60" data-type="Boolean" input-type="Checkbox" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="parishNm" header="{{ '교구·구역·셀' | translate }}" width="140" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="custCd" header="{{ '교인코드' | translate }}" width="100" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="custNm" header="{{ '성명' | translate }}" width="100" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="positionNm" header="{{ '직분' | translate }}" width="90" css-class="center" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="checkinTp" header="{{ '체크인' | translate }}" width="90" data-map="[{t:'SYS_CODE', c:'CHM008'}]" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="checkinTime" header="{{ '체크인시각' | translate }}" width="90" css-class="center" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="w1Yn" header="{{ '1주전' | translate }}" width="60" data-map="[{t:'SYS_CODE', c:'SYS009'}]" css-class="center" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="w2Yn" header="{{ '2주전' | translate }}" width="60" data-map="[{t:'SYS_CODE', c:'SYS009'}]" css-class="center" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="w3Yn" header="{{ '3주전' | translate }}" width="60" data-map="[{t:'SYS_CODE', c:'SYS009'}]" css-class="center" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="absentWeeks" header="{{ '연속결석(주)' | translate }}" width="90" data-type="Number" format="n0" css-class="right" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="remarkTxt" header="{{ '비고' | translate }}" width="200" vm-maxlength="200"></wj-flex-grid-column>
+            </vm-grid>
+        </div>
+    </div>
+</div>
