@@ -1,0 +1,262 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.vmerp.business.chm.offering_mgm.offering_quick_reg.OfferingQuickRegMapper">
+
+	<!-- 입력 내역 : FIM_SUPPORT_RECEIVE(후원금) + CHM_OFFERING -->
+	<select id="selectOfferingList" resultType="erpmap">
+	/* OfferingQuickRegMapper.xml | selectOfferingList */
+    SELECT A.CORP_CD
+         , A.SUPPORT_DT          /* 헌금일 */
+         , A.SUPPORT_SEQ         /* 순번 */
+         , A.CUST_CD_SPONSOR     /* 교인코드 */
+         , A.SPONSOR_NM          /* 교인명(입력 당시) */
+         , E.PARISH_CD
+         , (SELECT P.PARISH_NM FROM CHM_PARISH P WHERE P.CORP_CD = E.CORP_CD AND P.PARISH_CD = E.PARISH_CD) AS PARISH_NM
+         , O.OFFERING_CD         /* 헌금종류 */
+         , T.OFFERING_NM
+         , A.SUPPORT_AMT         /* 금액 */
+         , A.DEPOSIT_METHOD_TP   /* 수단 */
+         , O.WORSHIP_CD
+         , O.ENVELOPE_NO
+         , O.BATCH_NO
+         , COALESCE(O.UNSIGNED_YN, '0') AS UNSIGNED_YN
+         , O.MEMO_TXT
+         , O.CLOSE_YEAR
+         , O.CLOSE_WEEK
+         , A.SLIP_NO
+         , A.UOA_CD
+         , A.REG_DT
+         , A.REG_DEPT_CD
+         , A.REG_EMP_NO
+         , A.SPCM_NM
+         , A.SUPPORT_KD
+         , A.SUPPORT_TXT
+         , COALESCE((SELECT USER_NM FROM SYS_USER C WHERE C.USER_ID = A.INSERT_USER_ID AND C.CORP_CD = A.CORP_CD),A.INSERT_USER_ID) AS INSERT_USER_NM
+         , A.INSERT_DATETIME
+         , COALESCE((SELECT USER_NM FROM SYS_USER C WHERE C.USER_ID = A.UPDATE_USER_ID AND C.CORP_CD = A.CORP_CD),A.UPDATE_USER_ID) AS UPDATE_USER_NM
+         , A.UPDATE_DATETIME
+      FROM FIM_SUPPORT_RECEIVE A
+           INNER JOIN CHM_OFFERING O
+                   ON A.CORP_CD = O.CORP_CD
+                  AND A.SUPPORT_DT = O.SUPPORT_DT
+                  AND A.SUPPORT_SEQ = O.SUPPORT_SEQ
+           LEFT OUTER JOIN CHM_OFFERING_TP T
+                   ON O.CORP_CD = T.CORP_CD
+                  AND O.OFFERING_CD = T.OFFERING_CD
+           LEFT OUTER JOIN CHM_MEMBER_EXT E
+                   ON A.CORP_CD = E.CORP_CD
+                  AND A.CUST_CD_SPONSOR = E.CUST_CD
+     WHERE A.CORP_CD = #{corpCd}
+       AND A.SUPPORT_TP = '1'
+       AND A.SUPPORT_DT = #{supportDt}
+    <if test="worshipCd != null and worshipCd != ''">
+       AND O.WORSHIP_CD = #{worshipCd}
+    </if>
+    <if test="batchNo != null and batchNo != ''">
+       AND O.BATCH_NO = #{batchNo}
+    </if>
+    <if test="offeringCd != null and offeringCd != ''">
+       AND O.OFFERING_CD = #{offeringCd}
+    </if>
+     ORDER BY O.BATCH_NO, A.SUPPORT_SEQ
+	</select>
+
+	<select id="selectOfferingTotal" resultType="erpmap">
+	/* OfferingQuickRegMapper.xml | selectOfferingTotal */
+    SELECT COUNT(*) AS ROW_CNT
+         , COALESCE(SUM(A.SUPPORT_AMT), 0) AS TOTAL_AMT
+         , SUM(CASE WHEN A.CUST_CD_SPONSOR IS NULL AND COALESCE(O.UNSIGNED_YN,'0') = '0' THEN 1 ELSE 0 END) AS UNMATCHED_CNT
+         , SUM(CASE WHEN COALESCE(O.UNSIGNED_YN,'0') = '1' THEN 1 ELSE 0 END) AS UNSIGNED_CNT
+      FROM FIM_SUPPORT_RECEIVE A
+           INNER JOIN CHM_OFFERING O
+                   ON A.CORP_CD = O.CORP_CD AND A.SUPPORT_DT = O.SUPPORT_DT AND A.SUPPORT_SEQ = O.SUPPORT_SEQ
+     WHERE A.CORP_CD = #{corpCd}
+       AND A.SUPPORT_TP = '1'
+       AND A.SUPPORT_DT = #{supportDt}
+    <if test="worshipCd != null and worshipCd != ''">
+       AND O.WORSHIP_CD = #{worshipCd}
+    </if>
+    <if test="batchNo != null and batchNo != ''">
+       AND O.BATCH_NO = #{batchNo}
+    </if>
+	</select>
+
+	<select id="selectOfferingByType" resultType="erpmap">
+	/* OfferingQuickRegMapper.xml | selectOfferingByType */
+    SELECT T.OFFERING_CD
+         , T.OFFERING_NM
+         , COUNT(A.SUPPORT_SEQ) AS ROW_CNT
+         , COALESCE(SUM(A.SUPPORT_AMT), 0) AS TOTAL_AMT
+      FROM CHM_OFFERING_TP T
+           LEFT OUTER JOIN (CHM_OFFERING O INNER JOIN FIM_SUPPORT_RECEIVE A
+                   ON A.CORP_CD = O.CORP_CD AND A.SUPPORT_DT = O.SUPPORT_DT AND A.SUPPORT_SEQ = O.SUPPORT_SEQ AND A.SUPPORT_TP = '1')
+                   ON T.CORP_CD = O.CORP_CD
+                  AND T.OFFERING_CD = O.OFFERING_CD
+                  AND O.SUPPORT_DT = #{supportDt}
+                <if test="worshipCd != null and worshipCd != ''">
+                  AND O.WORSHIP_CD = #{worshipCd}
+                </if>
+     WHERE T.CORP_CD = #{corpCd}
+       AND T.USE_YN = '1'
+     GROUP BY T.OFFERING_CD, T.OFFERING_NM, T.SORT_SEQ
+     ORDER BY T.SORT_SEQ, T.OFFERING_CD
+	</select>
+
+	<!-- 교인 자동완성 후보 : 코드 또는 성명 일부, 활동 교인만, 최대 20건 -->
+	<select id="selectMemberCandidate" resultType="erpmap">
+	/* OfferingQuickRegMapper.xml | selectMemberCandidate */
+    SELECT * FROM (
+    SELECT E.CUST_CD
+         , B.CUST_NM
+         , E.PARISH_CD
+         , (SELECT P.PARISH_NM FROM CHM_PARISH P WHERE P.CORP_CD = E.CORP_CD AND P.PARISH_CD = E.PARISH_CD) AS PARISH_NM
+         , E.POSITION_CD
+         , (SELECT C.COMCD_NM FROM SYS_CODE C WHERE C.CLASS_CD = 'CHM002' AND C.COMCD_CD = E.POSITION_CD) AS POSITION_NM
+         , E.BIRTH_DT
+         , B.HO_MOBIL_NO
+         , (SELECT COUNT(*) FROM CMM_CUST X INNER JOIN CHM_MEMBER_EXT Y ON X.CORP_CD = Y.CORP_CD AND X.CUST_CD = Y.CUST_CD
+             WHERE X.CORP_CD = E.CORP_CD AND X.CUST_NM = B.CUST_NM AND Y.MEMBER_ST IN ('10','20','25')) AS SAME_NM_CNT
+      FROM CHM_MEMBER_EXT E
+           INNER JOIN CMM_CUST B
+                   ON E.CORP_CD = B.CORP_CD
+                  AND E.CUST_CD = B.CUST_CD
+     WHERE E.CORP_CD = #{corpCd}
+       AND E.MEMBER_ST IN ('10','20','25')
+       AND (UPPER(E.CUST_CD) LIKE UPPER(#{keyword}) || '%'
+            OR B.CUST_NM LIKE '%' || #{keyword} || '%')
+     ORDER BY CASE WHEN UPPER(E.CUST_CD) = UPPER(#{keyword}) THEN 0 WHEN B.CUST_NM = #{keyword} THEN 1 ELSE 2 END, B.CUST_NM, E.CUST_CD
+    ) WHERE ROWNUM <![CDATA[ <= ]]> 20
+	</select>
+
+	<select id="selectMemberOne" resultType="erpmap">
+	/* OfferingQuickRegMapper.xml | selectMemberOne */
+    SELECT A.CUST_CD
+         , B.CUST_NM
+         , A.SPONSOR_TP
+         , A.NONE_PROFIT_CORP_TP
+         , A.FUND_RAISER_TP
+         , A.DONATION_PARTY_TP
+      FROM CMM_CUST_SPONSOR A
+           INNER JOIN CMM_CUST B
+                   ON A.CORP_CD = B.CORP_CD
+                  AND A.CUST_CD = B.CUST_CD
+     WHERE A.CORP_CD = #{corpCd}
+       AND A.CUST_CD = #{custCdSponsor}
+	</select>
+
+	<select id="selectOfferingTp" resultType="erpmap">
+	/* OfferingQuickRegMapper.xml | selectOfferingTp */
+    SELECT T.OFFERING_CD, T.OFFERING_NM, T.ACCT_CD, T.BGT_CD, T.SUPPORT_KD, T.DEPOSIT_METHOD_TP, T.RECEIPT_YN
+      FROM CHM_OFFERING_TP T
+     WHERE T.CORP_CD = #{corpCd}
+       AND T.OFFERING_CD = #{offeringCd}
+       AND T.USE_YN = '1'
+	</select>
+
+	<select id="selectWeekCloseYn" resultType="string">
+	/* OfferingQuickRegMapper.xml | selectWeekCloseYn */
+    SELECT MAX(W.CLOSE_YN)
+      FROM CHM_WEEK_CLOSE W
+     WHERE W.CORP_CD = #{corpCd}
+       AND W.CLOSE_YEAR = #{closeYear}
+       AND W.CLOSE_WEEK = #{closeWeek}
+	</select>
+
+	<!-- 후원금 등록(DonationRegMapper.insertFimSupportReceive) 복사 : 전표 없이, 입금방법·금액만 -->
+	<insert id="insertFimSupportReceive">
+	<selectKey keyProperty="supportSeq" order="BEFORE" resultType="_int">
+    SELECT COALESCE(MAX(A.SUPPORT_SEQ), 0) + 1 AS SUPPORT_SEQ
+      FROM FIM_SUPPORT_RECEIVE A
+     WHERE A.CORP_CD = #{corpCd}
+       AND A.SUPPORT_DT = #{supportDt}
+	</selectKey>
+	/* OfferingQuickRegMapper.xml | insertFimSupportReceive */
+    INSERT INTO FIM_SUPPORT_RECEIVE(
+           CORP_CD, SUPPORT_DT, SUPPORT_SEQ, SUPPORT_TP
+         , CUST_CD_SPONSOR, SPONSOR_NM, SPONSOR_TP, NONE_PROFIT_CORP_TP
+         , SPCM_NM, DEPOSIT_METHOD_TP, SUPPORT_AMT, SPCM_QTY, SPCM_UNIT_AMT, SPCM_CONV_AMT
+         , SUPPORT_KD, SUPPORT_TXT, FUND_RAISER_TP, DONATION_PARTY_TP
+         , UOA_CD, SLIP_NO, SLIP_SEQ, REG_DT, REG_DEPT_CD, REG_EMP_NO, REPT_ISSU_YN
+         , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME
+    ) VALUES (
+           #{corpCd}, #{supportDt}, #{supportSeq}, '1'
+         , #{custCdSponsor}, #{sponsorNm}, #{sponsorTp}, #{noneProfitCorpTp}
+         , #{spcmNm}, #{depositMethodTp}, #{supportAmt}, 0, 0, 0
+         , #{supportKd}, #{supportTxt}, #{fundRaiserTp}, #{donationPartyTp}
+         , #{uoaCd}, NULL, NULL, #{regDt}, #{regDeptCd}, #{regEmpNo}, '0'
+         , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP
+    )
+	</insert>
+
+	<update id="updateFimSupportReceive">
+	/* OfferingQuickRegMapper.xml | updateFimSupportReceive */
+    UPDATE FIM_SUPPORT_RECEIVE
+       SET CUST_CD_SPONSOR     = #{custCdSponsor}
+         , SPONSOR_NM          = #{sponsorNm}
+         , SPONSOR_TP          = #{sponsorTp}
+         , NONE_PROFIT_CORP_TP = #{noneProfitCorpTp}
+         , SPCM_NM             = #{spcmNm}
+         , DEPOSIT_METHOD_TP   = #{depositMethodTp}
+         , SUPPORT_AMT         = #{supportAmt}
+         , SUPPORT_KD          = #{supportKd}
+         , SUPPORT_TXT         = #{supportTxt}
+         , FUND_RAISER_TP      = #{fundRaiserTp}
+         , DONATION_PARTY_TP   = #{donationPartyTp}
+         , UPDATE_USER_ID      = #{updateUserId}
+         , UPDATE_DATETIME     = CURRENT_TIMESTAMP
+     WHERE CORP_CD = #{corpCd}
+       AND SUPPORT_DT = #{supportDt}
+       AND SUPPORT_SEQ = #{supportSeq}
+       AND SUPPORT_TP = '1'
+       AND SLIP_NO IS NULL
+	</update>
+
+	<delete id="deleteFimSupportReceive">
+	/* OfferingQuickRegMapper.xml | deleteFimSupportReceive */
+    DELETE FROM FIM_SUPPORT_RECEIVE
+     WHERE CORP_CD = #{corpCd}
+       AND SUPPORT_DT = #{supportDt}
+       AND SUPPORT_SEQ = #{supportSeq}
+       AND SUPPORT_TP = '1'
+       AND SLIP_NO IS NULL
+	</delete>
+
+	<insert id="insertChmOffering">
+	/* OfferingQuickRegMapper.xml | insertChmOffering */
+    INSERT INTO CHM_OFFERING (
+           CORP_CD, SUPPORT_DT, SUPPORT_SEQ, OFFERING_CD, WORSHIP_CD, ENVELOPE_NO, BATCH_NO
+         , CLOSE_YEAR, CLOSE_WEEK, UNSIGNED_YN, MEMO_TXT
+         , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME
+    ) VALUES (
+           #{corpCd}, #{supportDt}, #{supportSeq}, #{offeringCd}, #{worshipCd}, #{envelopeNo}, #{batchNo}
+         , #{closeYear}, #{closeWeek}, COALESCE(#{unsignedYn}, '0'), #{memoTxt}
+         , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP
+    )
+	</insert>
+
+	<update id="updateChmOffering">
+	/* OfferingQuickRegMapper.xml | updateChmOffering */
+    UPDATE CHM_OFFERING
+       SET OFFERING_CD     = #{offeringCd}
+         , WORSHIP_CD      = #{worshipCd}
+         , ENVELOPE_NO     = #{envelopeNo}
+         , BATCH_NO        = #{batchNo}
+         , CLOSE_YEAR      = #{closeYear}
+         , CLOSE_WEEK      = #{closeWeek}
+         , UNSIGNED_YN     = COALESCE(#{unsignedYn}, '0')
+         , MEMO_TXT        = #{memoTxt}
+         , UPDATE_USER_ID  = #{updateUserId}
+         , UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHERE CORP_CD = #{corpCd}
+       AND SUPPORT_DT = #{supportDt}
+       AND SUPPORT_SEQ = #{supportSeq}
+	</update>
+
+	<delete id="deleteChmOffering">
+	/* OfferingQuickRegMapper.xml | deleteChmOffering */
+    DELETE FROM CHM_OFFERING
+     WHERE CORP_CD = #{corpCd}
+       AND SUPPORT_DT = #{supportDt}
+       AND SUPPORT_SEQ = #{supportSeq}
+	</delete>
+</mapper>
