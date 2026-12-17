@@ -1,0 +1,135 @@
+<div ng-controller="PayTypeRegController as vm" data-ng-init="vm.vmInit(menu)"><!-- 교회 ERP 종교인 소득 급여 유형 (HRM-02, REQ-HRM-F-002/005) -->
+    <vm-form-title title="{{ '조회조건' | translate }}">
+        <vm-form-group>
+            <vm-form-label require-mark>{{ '귀속연월' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-datepicker class="month" ng-model="vm.condData.payYm"></vm-datepicker>
+            </vm-form-control>
+            <vm-form-label>{{ '급여 유형' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-combo option-first="all" table-id="SYS_CODE" code="CHM020" ng-model="vm.condData.payTp"></vm-combo>
+            </vm-form-control>
+            <vm-form-label>{{ '사원' | translate }}</vm-form-label>
+            <vm-form-control>
+                <input type="text" class="form-control" ng-model="vm.condData.empNm" placeholder="{{ '사번/성명' | translate }}" ng-keydown="$event.keyCode == 13 && vm.query()">
+            </vm-form-control>
+        </vm-form-group>
+        <vm-form-group>
+            <vm-form-label>{{ '재직' | translate }}</vm-form-label>
+            <vm-form-control>
+                <label class="checkbox-inline"><input type="checkbox" ng-model="vm.condData.activeOnlyYn" ng-true-value="'1'" ng-false-value="'0'"> {{ '재직자만' | translate }}</label>
+            </vm-form-control>
+            <vm-form-label></vm-form-label>
+            <vm-form-control colspan="3">
+                <button class="btn" type="button" ng-click="vm.recalc()">{{ '간이세액 재계산' | translate }}</button>
+                <button class="btn" type="button" ng-click="vm.previewForm()">{{ '원천징수 서식 미리보기' | translate }}</button>
+            </vm-form-control>
+        </vm-form-group>
+        <vm-form-group>
+            <vm-form-label>{{ '현황' | translate }}</vm-form-label>
+            <vm-form-control colspan="5">
+                <span>{{ '교역자(종교인 소득)' | translate }} <b class="text-primary">{{vm.summary.ministerCnt | number}}</b>명 ({{ '기타소득 원천징수' | translate }}) &nbsp;|&nbsp;
+                    {{ '직원(근로 소득)' | translate }} <b>{{vm.summary.staffCnt | number}}</b>명 ({{ '근로소득 간이세액' | translate }}) &nbsp;|&nbsp;
+                    {{vm.payYmLabel}} {{ '급여 총액' | translate }} <b class="text-primary">{{vm.summary.totalPayAmt | number}}</b>원 &nbsp;|&nbsp;
+                    {{ '원천세 합계' | translate }} <b class="text-danger">{{vm.summary.totalTaxAmt | number}}</b>원
+                    ({{ '소득세' | translate }} {{vm.summary.totalIncomeTaxAmt | number}} + {{ '지방세' | translate }} {{vm.summary.totalLocalTaxAmt | number}})</span>
+            </vm-form-control>
+        </vm-form-group>
+    </vm-form-title>
+
+    <div class="row">
+        <div class="col-md-8">
+            <vm-grid vm="vm" control-name="flex" vm-grid-form-id="flexForm" vm-title="{{ '급여 유형별 대상자 (월 급여·비과세 편집 → 간이세액 재계산)' | translate }}" is-read-only="false" allow-add-new="false">
+                <wj-flex-grid-column binding="corpCd" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="payYm" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="monthSavedYn" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="empNo" header="{{ '사번' | translate }}" width="80" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="empNm" header="{{ '성명' | translate }}" width="90" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="jobNm" header="{{ '직위' | translate }}" width="90" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="deptNm" header="{{ '부서' | translate }}" width="100" vm-readonly="true" vm-is-col-pick="true" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="payTp" header="{{ '급여 유형' | translate }}" width="150" data-map="[{t:'SYS_CODE', c:'CHM020'}]" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="taxMethodNm" header="{{ '과세 구분' | translate }}" width="120" css-class="center" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="applyFrDt" header="{{ '적용 시작' | translate }}" width="96" data-type="Date" css-class="center" vm-readonly="true" vm-is-col-pick="true" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="payAmt" header="{{ '월 급여' | translate }}" width="110" data-type="Number" format="n0" css-class="right" aggregate="Sum"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="nontaxAmt" header="{{ '비과세' | translate }}" width="100" data-type="Number" format="n0" css-class="right" aggregate="Sum"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="incomeTaxAmt" header="{{ '소득세' | translate }}" width="100" data-type="Number" format="n0" css-class="right" vm-readonly="true" aggregate="Sum"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="localTaxAmt" header="{{ '지방세' | translate }}" width="90" data-type="Number" format="n0" css-class="right" vm-readonly="true" aggregate="Sum"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="remarkTxt" header="{{ '비고' | translate }}" width="160" vm-maxlength="500"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="payTpDefaultYn" header="{{ '유형 미설정' | translate }}" width="80" data-map="[{t:'SYS_CODE', c:'SYS009'}]" css-class="center" vm-readonly="true"></wj-flex-grid-column>
+            </vm-grid>
+        </div>
+
+        <!-- 우측 : 선택 사원 급여유형 설정 -->
+        <div class="col-md-4">
+            <div class="btn-group pull-right m-b-5">
+                <button class="btn btn-primary" type="button" ng-click="vm.savePayType()">{{ '급여 유형 저장' | translate }}</button>
+            </div>
+            <vm-form-title form-title="{{ '급여 유형 설정' | translate }} {{vm.payType.empNm ? '— ' + vm.payType.empNm : ''}}">
+                <vm-form-group>
+                    <vm-form-label>{{ '사원' | translate }}</vm-form-label>
+                    <vm-form-control colspan="3">
+                        <input type="text" class="form-control" value="{{vm.payType.empNo}} {{vm.payType.empNm}}" ng-readonly="true">
+                    </vm-form-control>
+                </vm-form-group>
+                <vm-form-group>
+                    <vm-form-label require-mark>{{ '급여 유형' | translate }}</vm-form-label>
+                    <vm-form-control colspan="3">
+                        <vm-combo option-first="choose" table-id="SYS_CODE" code="CHM020" ng-model="vm.payType.payTp" ng-change="vm.changePayTp()"></vm-combo>
+                    </vm-form-control>
+                </vm-form-group>
+                <vm-form-group>
+                    <vm-form-label>{{ '과세 방식' | translate }}</vm-form-label>
+                    <vm-form-control colspan="3">
+                        <vm-combo option-first="choose" ng-model="vm.payType.taxMethodTp" combo-data="vm.taxMethodComboData"></vm-combo>
+                    </vm-form-control>
+                </vm-form-group>
+                <vm-form-group>
+                    <vm-form-label>{{ '필요경비율' | translate }}</vm-form-label>
+                    <vm-form-control colspan="3">
+                        <vm-combo ng-model="vm.payType.expenseRateTp" combo-data="vm.expenseRateComboData" ng-disabled="vm.payType.payTp != '10'"></vm-combo>
+                    </vm-form-control>
+                </vm-form-group>
+                <vm-form-group>
+                    <vm-form-label>{{ '간이세액' | translate }}</vm-form-label>
+                    <vm-form-control colspan="3">
+                        <label class="checkbox-inline"><input type="checkbox" ng-model="vm.payType.simpleTaxYn" ng-true-value="'1'" ng-false-value="'0'"> {{ '종교인 간이세액표 적용' | translate }}</label>
+                    </vm-form-control>
+                </vm-form-group>
+                <vm-form-group>
+                    <vm-form-label>{{ '서식' | translate }}</vm-form-label>
+                    <vm-form-control colspan="3">
+                        <vm-combo option-first="choose" ng-model="vm.payType.formTp" combo-data="vm.formComboData"></vm-combo>
+                    </vm-form-control>
+                </vm-form-group>
+                <vm-form-group>
+                    <vm-form-label>{{ '연말정산' | translate }}</vm-form-label>
+                    <vm-form-control colspan="3">
+                        <vm-combo option-first="choose" ng-model="vm.payType.yearEndTp" combo-data="vm.yearEndComboData"></vm-combo>
+                    </vm-form-control>
+                </vm-form-group>
+                <vm-form-group>
+                    <vm-form-label require-mark>{{ '적용 시작' | translate }}</vm-form-label>
+                    <vm-form-control colspan="3">
+                        <vm-datepicker ng-model="vm.payType.applyFrDt" type="Date"></vm-datepicker>
+                    </vm-form-control>
+                </vm-form-group>
+                <vm-form-group>
+                    <vm-form-label>{{ '비고' | translate }}</vm-form-label>
+                    <vm-form-control colspan="3">
+                        <input type="text" class="form-control" ng-model="vm.payType.remarkTxt" maxlength="500">
+                    </vm-form-control>
+                </vm-form-group>
+            </vm-form-title>
+            <div class="panel panel-default m-t-10">
+                <div class="panel-heading"><b>{{ '종교인 소득 필요경비 (소득세법 §21)' | translate }}</b></div>
+                <div class="panel-body" style="line-height:1.8">
+                    <div>2천만 이하 : 80%</div>
+                    <div>2천만 ~ 4천만 : 1,600만 + 초과분 50%</div>
+                    <div>4천만 ~ 6천만 : 2,600만 + 초과분 30%</div>
+                    <div>6천만 초과 : 3,200만 + 초과분 20%</div>
+                    <div class="text-muted">{{ '소득세 = (연 과세급여 − 필요경비) × 20% ÷ 12, 지방세 10% (근로소득은 간이세액표 연동 전 0)' | translate }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

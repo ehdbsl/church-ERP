@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.vmerp.business.chm.fim_mgm.settle_report.SettleReportMapper">
+
+	<!-- 서식별 과목 × 당년 예산/결산 × 전년 결산. 금액은 표시 단위(unitDiv)로 나눠 반환 -->
+	<select id="selectSettleList" resultType="erpmap">
+	/* SettleReportMapper.xml | selectSettleList */
+    SELECT I.CORP_CD
+         , #{fiscalYear} AS FISCAL_YEAR
+         , I.FORM_TP
+         , I.ITEM_CD
+         , I.ITEM_NM
+         , I.IO_TP
+         , I.ACCT_CD_FR
+         , I.ACCT_CD_TO
+         , I.SORT_SEQ
+         , ROUND(COALESCE(A.BUDGET_AMT, 0) / #{unitDiv}) AS BUDGET_AMT
+         , ROUND(COALESCE(A.SETTLE_AMT, 0) / #{unitDiv}) AS SETTLE_AMT
+         , ROUND(COALESCE(P.SETTLE_AMT, 0) / #{unitDiv}) AS PREV_SETTLE_AMT
+         , A.REMARK_TXT
+         , CASE WHEN A.ITEM_CD IS NULL THEN '0' ELSE '1' END AS SAVED_YN
+      FROM CHM_SETTLE_ITEM I
+           LEFT OUTER JOIN CHM_SETTLE_AMT A
+                   ON I.CORP_CD = A.CORP_CD
+                  AND I.FORM_TP = A.FORM_TP
+                  AND I.ITEM_CD = A.ITEM_CD
+                  AND A.FISCAL_YEAR = #{fiscalYear}
+           LEFT OUTER JOIN CHM_SETTLE_AMT P
+                   ON I.CORP_CD = P.CORP_CD
+                  AND I.FORM_TP = P.FORM_TP
+                  AND I.ITEM_CD = P.ITEM_CD
+                  AND P.FISCAL_YEAR = #{prevYear}
+     WHERE I.CORP_CD = #{corpCd}
+       AND I.FORM_TP = #{formTp}
+       AND I.USE_YN = '1'
+     ORDER BY I.IO_TP, I.SORT_SEQ, I.ITEM_CD
+	</select>
+
+	<!-- 수입부 결산액 집계 : 헌금 원장(FIM_SUPPORT_RECEIVE ∘ CHM_OFFERING) 의 헌금종류 계정(CHM_OFFERING_TP.ACCT_CD) 이 과목 범위에 속하는 합계 -->
+	<update id="mergeIncomeSettleAmt">
+	/* SettleReportMapper.xml | mergeIncomeSettleAmt */
+    MERGE INTO CHM_SETTLE_AMT A
+    USING (SELECT I.CORP_CD
+                , I.FORM_TP
+                , I.ITEM_CD
+                , (SELECT COALESCE(SUM(R.SUPPORT_AMT), 0)
+                     FROM FIM_SUPPORT_RECEIVE R
+                          INNER JOIN CHM_OFFERING O
+                                  ON R.CORP_CD = O.CORP_CD
+                                 AND R.SUPPORT_DT = O.SUPPORT_DT
+                                 AND R.SUPPORT_SEQ = O.SUPPORT_SEQ
+                          INNER JOIN CHM_OFFERING_TP T
+                                  ON O.CORP_CD = T.CORP_CD
+                                 AND O.OFFERING_CD = T.OFFERING_CD
+                    WHERE R.CORP_CD = I.CORP_CD
+                      AND R.SUPPORT_TP = '1'
+                      AND R.SUPPORT_DT <![CDATA[ >= ]]> TRUNC(#{frDt})
+                      AND R.SUPPORT_DT <![CDATA[ < ]]> TRUNC(#{toDt}) + 1
+                      AND T.ACCT_CD BETWEEN I.ACCT_CD_FR AND I.ACCT_CD_TO) AS SETTLE_AMT
+             FROM CHM_SETTLE_ITEM I
+            WHERE I.CORP_CD = #{corpCd}
+              AND I.FORM_TP = #{formTp}
+              AND I.IO_TP = 'I'
+              AND I.USE_YN = '1'
+              AND I.ACCT_CD_FR IS NOT NULL
+              AND I.ACCT_CD_TO IS NOT NULL) S
+       ON (A.CORP_CD = S.CORP_CD AND A.FISCAL_YEAR = #{fiscalYear} AND A.FORM_TP = S.FORM_TP AND A.ITEM_CD = S.ITEM_CD)
+     WHEN MATCHED THEN
+          UPDATE SET A.SETTLE_AMT      = S.SETTLE_AMT
+                   , A.UPDATE_USER_ID  = #{updateUserId}
+                   , A.UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHEN NOT MATCHED THEN
+          INSERT (CORP_CD, FISCAL_YEAR, FORM_TP, ITEM_CD, BUDGET_AMT, SETTLE_AMT
+                , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME)
+          VALUES (S.CORP_CD, #{fiscalYear}, S.FORM_TP, S.ITEM_CD, 0, S.SETTLE_AMT
+                , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP)
+	</update>
+
+	<update id="mergeSettleAmt">
+	/* SettleReportMapper.xml | mergeSettleAmt */
+    MERGE INTO CHM_SETTLE_AMT A
+    USING (SELECT #{corpCd} AS CORP_CD, #{fiscalYear} AS FISCAL_YEAR, #{formTp} AS FORM_TP, #{itemCd} AS ITEM_CD FROM DUAL) S
+       ON (A.CORP_CD = S.CORP_CD AND A.FISCAL_YEAR = S.FISCAL_YEAR AND A.FORM_TP = S.FORM_TP AND A.ITEM_CD = S.ITEM_CD)
+     WHEN MATCHED THEN
+          UPDATE SET A.BUDGET_AMT      = #{budgetAmt}
+                   , A.SETTLE_AMT      = #{settleAmt}
+                   , A.REMARK_TXT      = #{remarkTxt}
+                   , A.UPDATE_USER_ID  = #{updateUserId}
+                   , A.UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHEN NOT MATCHED THEN
+          INSERT (CORP_CD, FISCAL_YEAR, FORM_TP, ITEM_CD, BUDGET_AMT, SETTLE_AMT, REMARK_TXT
+                , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME)
+          VALUES (#{corpCd}, #{fiscalYear}, #{formTp}, #{itemCd}, #{budgetAmt}, #{settleAmt}, #{remarkTxt}
+                , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP)
+	</update>
+</mapper>

@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.vmerp.business.chm.hrm_mgm.pay_type_reg.PayTypeRegMapper">
+
+	<!-- 귀속월 말일 기준 적용 급여유형 (APPLY_FR_DT <= 월말 중 최신) -->
+	<sql id="currentPayType">
+    (SELECT T.*
+       FROM (SELECT X.CORP_CD, X.EMP_NO, X.APPLY_FR_DT, X.PAY_TP, X.TAX_METHOD_TP, X.EXPENSE_RATE_TP, X.SIMPLE_TAX_YN, X.FORM_TP, X.YEAR_END_TP, X.REMARK_TXT
+                  , ROW_NUMBER() OVER (PARTITION BY X.CORP_CD, X.EMP_NO ORDER BY X.APPLY_FR_DT DESC) AS RN
+               FROM CHM_PAY_TYPE X
+              WHERE X.CORP_CD = #{corpCd}
+                AND X.APPLY_FR_DT <![CDATA[ <= ]]> LAST_DAY(TO_DATE(#{payYm}, 'YYYYMM'))) T
+      WHERE T.RN = 1)
+	</sql>
+
+	<!-- 급여 유형별 대상자 -->
+	<select id="selectPayTypeList" resultType="erpmap">
+	/* PayTypeRegMapper.xml | selectPayTypeList */
+    SELECT A.CORP_CD
+         , #{payYm} AS PAY_YM
+         , A.EMP_NO
+         , A.EMP_NM
+         , A.DEPT_CD
+         , (SELECT CD.DEPT_NM FROM CMM_DEPT CD WHERE CD.CORP_CD = A.CORP_CD AND CD.DEPT_CD = A.DEPT_CD) AS DEPT_NM
+         , A.JOB_CD
+         , (SELECT CC.COMCD_NM FROM CMM_CODE CC WHERE CC.CORP_CD = A.CORP_CD AND CC.CLASS_CD = 'HRM028' AND CC.COMCD_CD = A.JOB_CD) AS JOB_NM
+         , A.TENURE_TP
+         , A.JOIN_DT
+         , COALESCE(T.PAY_TP, '30') AS PAY_TP
+         , CASE WHEN T.PAY_TP IS NULL THEN '1' ELSE '0' END AS PAY_TP_DEFAULT_YN
+         , T.APPLY_FR_DT
+         , COALESCE(T.TAX_METHOD_TP, CASE WHEN COALESCE(T.PAY_TP, '30') = '10' THEN '10' ELSE '20' END) AS TAX_METHOD_TP
+         , CASE COALESCE(T.TAX_METHOD_TP, CASE WHEN COALESCE(T.PAY_TP, '30') = '10' THEN '10' ELSE '20' END)
+                WHEN '10' THEN '기타소득 필요경비' ELSE '근로 간이세액' END AS TAX_METHOD_NM
+         , T.EXPENSE_RATE_TP
+         , T.SIMPLE_TAX_YN
+         , T.FORM_TP
+         , T.YEAR_END_TP
+         , COALESCE(M.PAY_AMT, 0) AS PAY_AMT
+         , COALESCE(M.NONTAX_AMT, 0) AS NONTAX_AMT
+         , COALESCE(M.INCOME_TAX_AMT, 0) AS INCOME_TAX_AMT
+         , COALESCE(M.LOCAL_TAX_AMT, 0) AS LOCAL_TAX_AMT
+         , M.REMARK_TXT
+         , CASE WHEN M.EMP_NO IS NULL THEN '0' ELSE '1' END AS MONTH_SAVED_YN
+      FROM CMM_EMP A
+           LEFT OUTER JOIN <include refid="currentPayType"/> T
+                   ON A.CORP_CD = T.CORP_CD
+                  AND A.EMP_NO = T.EMP_NO
+           LEFT OUTER JOIN CHM_PAY_MONTH M
+                   ON A.CORP_CD = M.CORP_CD
+                  AND A.EMP_NO = M.EMP_NO
+                  AND M.PAY_YM = #{payYm}
+     WHERE A.CORP_CD = #{corpCd}
+    <if test="activeOnlyYn == null or activeOnlyYn == '1'">
+       AND A.TENURE_TP = '20'
+    </if>
+    <if test="payTp != null and payTp != ''">
+       AND COALESCE(T.PAY_TP, '30') = #{payTp}
+    </if>
+    <if test="empNm != null and empNm != ''">
+       AND (A.EMP_NM LIKE '%' || #{empNm} || '%' OR A.EMP_NO LIKE '%' || #{empNm} || '%')
+    </if>
+     ORDER BY COALESCE(T.PAY_TP, '30'), A.DEPT_CD, A.EMP_NO
+	</select>
+
+	<!-- KPI : 교역자(종교인 10/20) N명, 직원(30) N명, 급여총액, 원천세합계 -->
+	<select id="selectPaySummary" resultType="erpmap">
+	/* PayTypeRegMapper.xml | selectPaySummary */
+    SELECT SUM(CASE WHEN COALESCE(T.PAY_TP, '30') IN ('10','20') THEN 1 ELSE 0 END) AS MINISTER_CNT
+         , SUM(CASE WHEN COALESCE(T.PAY_TP, '30') = '30' THEN 1 ELSE 0 END) AS STAFF_CNT
+         , COALESCE(SUM(M.PAY_AMT), 0) AS TOTAL_PAY_AMT
+         , COALESCE(SUM(M.INCOME_TAX_AMT), 0) + COALESCE(SUM(M.LOCAL_TAX_AMT), 0) AS TOTAL_TAX_AMT
+         , COALESCE(SUM(M.INCOME_TAX_AMT), 0) AS TOTAL_INCOME_TAX_AMT
+         , COALESCE(SUM(M.LOCAL_TAX_AMT), 0) AS TOTAL_LOCAL_TAX_AMT
+      FROM CMM_EMP A
+           LEFT OUTER JOIN <include refid="currentPayType"/> T
+                   ON A.CORP_CD = T.CORP_CD
+                  AND A.EMP_NO = T.EMP_NO
+           LEFT OUTER JOIN CHM_PAY_MONTH M
+                   ON A.CORP_CD = M.CORP_CD
+                  AND A.EMP_NO = M.EMP_NO
+                  AND M.PAY_YM = #{payYm}
+     WHERE A.CORP_CD = #{corpCd}
+    <if test="activeOnlyYn == null or activeOnlyYn == '1'">
+       AND A.TENURE_TP = '20'
+    </if>
+	</select>
+
+	<select id="selectCurrentPayType" resultType="erpmap">
+	/* PayTypeRegMapper.xml | selectCurrentPayType */
+    SELECT T.EMP_NO, T.PAY_TP, T.TAX_METHOD_TP, T.APPLY_FR_DT
+      FROM <include refid="currentPayType"/> T
+     WHERE T.EMP_NO = #{empNo}
+	</select>
+
+	<select id="selectPayTypeOne" resultType="erpmap">
+	/* PayTypeRegMapper.xml | selectPayTypeOne */
+    SELECT T.EMP_NO, T.APPLY_FR_DT
+      FROM CHM_PAY_TYPE T
+     WHERE T.CORP_CD = #{corpCd}
+       AND T.EMP_NO = #{empNo}
+       AND T.APPLY_FR_DT = #{applyFrDt}
+	</select>
+
+	<insert id="insertPayType">
+	/* PayTypeRegMapper.xml | insertPayType */
+    INSERT INTO CHM_PAY_TYPE (
+           CORP_CD, EMP_NO, APPLY_FR_DT, PAY_TP, TAX_METHOD_TP, EXPENSE_RATE_TP, SIMPLE_TAX_YN, FORM_TP, YEAR_END_TP, REMARK_TXT
+         , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME
+    ) VALUES (
+           #{corpCd}, #{empNo}, #{applyFrDt}, #{payTp}, #{taxMethodTp}, COALESCE(#{expenseRateTp}, '10'), COALESCE(#{simpleTaxYn}, '1'), #{formTp}, #{yearEndTp}, #{remarkTxt}
+         , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP
+    )
+	</insert>
+
+	<update id="updatePayType">
+	/* PayTypeRegMapper.xml | updatePayType */
+    UPDATE CHM_PAY_TYPE
+       SET PAY_TP          = #{payTp}
+         , TAX_METHOD_TP   = #{taxMethodTp}
+         , EXPENSE_RATE_TP = COALESCE(#{expenseRateTp}, '10')
+         , SIMPLE_TAX_YN   = COALESCE(#{simpleTaxYn}, '1')
+         , FORM_TP         = #{formTp}
+         , YEAR_END_TP     = #{yearEndTp}
+         , REMARK_TXT      = #{remarkTxt}
+         , UPDATE_USER_ID  = #{updateUserId}
+         , UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHERE CORP_CD = #{corpCd}
+       AND EMP_NO = #{empNo}
+       AND APPLY_FR_DT = #{applyFrDt}
+	</update>
+
+	<update id="mergePayMonth">
+	/* PayTypeRegMapper.xml | mergePayMonth */
+    MERGE INTO CHM_PAY_MONTH M
+    USING (SELECT #{corpCd} AS CORP_CD, #{payYm} AS PAY_YM, #{empNo} AS EMP_NO FROM DUAL) S
+       ON (M.CORP_CD = S.CORP_CD AND M.PAY_YM = S.PAY_YM AND M.EMP_NO = S.EMP_NO)
+     WHEN MATCHED THEN
+          UPDATE SET M.PAY_AMT         = #{payAmt}
+                   , M.NONTAX_AMT      = #{nontaxAmt}
+                   , M.INCOME_TAX_AMT  = #{incomeTaxAmt}
+                   , M.LOCAL_TAX_AMT   = #{localTaxAmt}
+                   , M.REMARK_TXT      = #{remarkTxt}
+                   , M.UPDATE_USER_ID  = #{updateUserId}
+                   , M.UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHEN NOT MATCHED THEN
+          INSERT (CORP_CD, PAY_YM, EMP_NO, PAY_AMT, NONTAX_AMT, INCOME_TAX_AMT, LOCAL_TAX_AMT, REMARK_TXT
+                , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME)
+          VALUES (#{corpCd}, #{payYm}, #{empNo}, #{payAmt}, #{nontaxAmt}, #{incomeTaxAmt}, #{localTaxAmt}, #{remarkTxt}
+                , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP)
+	</update>
+</mapper>

@@ -1,0 +1,95 @@
+<div class="settle-report" ng-controller="SettleReportController as vm" data-ng-init="vm.vmInit(menu)"><!-- 교회 ERP 수입·지출 결산서 (공동의회 보고) (FIM-07, REQ-FIM-F-007) -->
+    <style>
+        @media print { .settle-report .no-print, .settle-report vm-form-title { display: none !important; } }
+    </style>
+    <vm-form-title title="{{ '조회조건' | translate }}">
+        <vm-form-group>
+            <vm-form-label require-mark>{{ '회계연도' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-datepicker class="year" ng-model="vm.condData.fiscalYear" vm-change="vm.changeYear"></vm-datepicker>
+            </vm-form-control>
+            <vm-form-label>{{ '기간' | translate }}</vm-form-label>
+            <vm-form-control>
+                <div class="display-flex">
+                    <vm-datepicker class="m-r-5" ng-model="vm.condData.frDt" type="Date"></vm-datepicker>
+                    <span style="line-height:30px" class="m-r-5">~</span>
+                    <vm-datepicker ng-model="vm.condData.toDt" type="Date"></vm-datepicker>
+                </div>
+            </vm-form-control>
+            <vm-form-label require-mark>{{ '서식' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-combo option-first="choose" table-id="SYS_CODE" code="CHM024" ng-model="vm.condData.formTp"></vm-combo>
+            </vm-form-control>
+        </vm-form-group>
+        <vm-form-group>
+            <vm-form-label>{{ '단위' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-combo ng-model="vm.condData.unitDiv" combo-data="vm.unitComboData"></vm-combo>
+            </vm-form-control>
+            <vm-form-label>{{ '전기 이월' | translate }}</vm-form-label>
+            <vm-form-control>
+                <input type="text" class="form-control right" ng-model="vm.condData.carryInAmt" vm-inputmask="number" ng-change="vm.calcCarry()">
+            </vm-form-control>
+            <vm-form-label></vm-form-label>
+            <vm-form-control>
+                <button class="btn" type="button" ng-click="vm.aggregate()">{{ '결산액 집계' | translate }}</button>
+                <button class="btn" type="button" ng-click="vm.print()">{{ '인쇄' | translate }}</button>
+                <button class="btn" type="button" ng-click="vm.exportPdf()">PDF</button>
+                <button class="btn" type="button" ng-click="vm.exportExcel()">{{ '엑셀' | translate }}</button>
+                <button class="btn" type="button" ng-click="vm.auditForm()">{{ '감사 보고서 양식' | translate }}</button>
+            </vm-form-control>
+        </vm-form-group>
+    </vm-form-title>
+
+    <div class="row">
+        <div class="col-md-12">
+            <h4 class="text-center m-b-5"><b>{{vm.title}}</b> <small class="text-muted" ng-show="vm.unitLabel">({{ '단위' | translate }}: {{vm.unitLabel}})</small></h4>
+            <vm-grid vm="vm" control-name="flexIn" vm-grid-form-id="flexInForm" vm-title="{{ '수입부' | translate }}" is-read-only="false" allow-add-new="false" vm-height-resize="false" class="height-280" vm-filter="false">
+                <wj-flex-grid-column binding="corpCd" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="formTp" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="ioTp" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="itemCd" header="{{ '과목코드' | translate }}" width="80" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="itemNm" header="{{ '수입 과목' | translate }}" width="*" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="budgetAmt" header="{{ '예산' | translate }}" width="130" data-type="Number" format="n0" css-class="right" aggregate="Sum"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="settleAmt" header="{{ '결산' | translate }}" width="130" data-type="Number" format="n0" css-class="right" aggregate="Sum"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="execRate" header="{{ '집행률(%)' | translate }}" width="90" data-type="Number" format="n1" css-class="right" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="prevSettleAmt" header="{{ '전년 결산' | translate }}" width="130" data-type="Number" format="n0" css-class="right" vm-readonly="true" aggregate="Sum"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="changeRate" header="{{ '증감(%)' | translate }}" width="90" data-type="Number" format="n1" css-class="right" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="remarkTxt" header="{{ '비고' | translate }}" width="160" vm-maxlength="500"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="acctCdFr" header="{{ '계정범위(시작)' | translate }}" width="100" vm-readonly="true" vm-is-col-pick="true" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="acctCdTo" header="{{ '계정범위(종료)' | translate }}" width="100" vm-readonly="true" vm-is-col-pick="true" visible="false"></wj-flex-grid-column>
+            </vm-grid>
+            <div class="text-right m-t-5 m-b-10">
+                <span>{{ '수입 합계' | translate }} : {{ '예산' | translate }} <b>{{vm.total.inBudgetAmt | number}}</b> / {{ '결산' | translate }} <b class="text-primary">{{vm.total.inSettleAmt | number}}</b>
+                    ({{vm.total.inExecRate != null ? vm.total.inExecRate + '%' : '-'}}) / {{ '전년' | translate }} {{vm.total.inPrevSettleAmt | number}} ({{vm.fmtChange(vm.total.inChangeRate)}})</span>
+            </div>
+
+            <vm-grid vm="vm" control-name="flexEx" vm-grid-form-id="flexExForm" vm-title="{{ '지출부' | translate }}" is-read-only="false" allow-add-new="false" vm-height-resize="false" class="height-280" vm-filter="false">
+                <wj-flex-grid-column binding="corpCd" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="formTp" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="ioTp" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="itemCd" header="{{ '과목코드' | translate }}" width="80" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="itemNm" header="{{ '지출 과목' | translate }}" width="*" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="budgetAmt" header="{{ '예산' | translate }}" width="130" data-type="Number" format="n0" css-class="right" aggregate="Sum"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="settleAmt" header="{{ '결산' | translate }}" width="130" data-type="Number" format="n0" css-class="right" aggregate="Sum"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="execRate" header="{{ '집행률(%)' | translate }}" width="90" data-type="Number" format="n1" css-class="right" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="prevSettleAmt" header="{{ '전년 결산' | translate }}" width="130" data-type="Number" format="n0" css-class="right" vm-readonly="true" aggregate="Sum"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="changeRate" header="{{ '증감(%)' | translate }}" width="90" data-type="Number" format="n1" css-class="right" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="remarkTxt" header="{{ '비고' | translate }}" width="160" vm-maxlength="500"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="acctCdFr" header="{{ '계정범위(시작)' | translate }}" width="100" vm-readonly="true" vm-is-col-pick="true" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="acctCdTo" header="{{ '계정범위(종료)' | translate }}" width="100" vm-readonly="true" vm-is-col-pick="true" visible="false"></wj-flex-grid-column>
+            </vm-grid>
+            <div class="text-right m-t-5">
+                <span>{{ '지출 합계' | translate }} : {{ '예산' | translate }} <b>{{vm.total.exBudgetAmt | number}}</b> / {{ '결산' | translate }} <b class="text-primary">{{vm.total.exSettleAmt | number}}</b>
+                    ({{vm.total.exExecRate != null ? vm.total.exExecRate + '%' : '-'}}) / {{ '전년' | translate }} {{vm.total.exPrevSettleAmt | number}} ({{vm.fmtChange(vm.total.exChangeRate)}})</span>
+            </div>
+            <div class="panel panel-default m-t-10">
+                <div class="panel-body">
+                    <b>{{ '차기 이월금' | translate }}</b> : <b class="text-danger" style="font-size:16px">{{vm.total.carryOutAmt | number}}</b> {{vm.unitLabel}}
+                    <span class="text-muted">({{ '전기 이월' | translate }} {{vm.total.carryInAmt | number}} + {{ '수입' | translate }} {{vm.total.inSettleAmt | number}} − {{ '지출' | translate }} {{vm.total.exSettleAmt | number}})</span>
+                    <span class="text-muted m-l-10 no-print">{{ '※ 지출부 결산액은 전표 집계 연동 전까지 직접 입력' | translate }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
