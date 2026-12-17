@@ -1,0 +1,34 @@
+    <!-- ================= 교회 ERP (CHM) ================= -->
+    <!-- 교구·구역·셀 : 계층 들여쓰기 명칭 (vm-combo table-id="CHM_PARISH") -->
+    <select id="CHM_PARISH" resultType="erpmap">
+        /* com.vmerp.business.common.codename.CodeNameCmmMapper | ${tableId} */
+        SELECT A.PARISH_CD AS CODE
+             , LPAD(' ', (LEVEL - 1) * 2, ' ') || A.PARISH_NM AS NAME
+             , A.PARISH_NM
+             , A.PR_PARISH_CD
+             , A.PARISH_LV
+             , LEVEL AS LV
+          FROM CHM_PARISH A
+         WHERE A.CORP_CD = #{corpCd}
+           AND A.USE_YN = '1'
+        <if test="code != null and code != ''">AND A.PARISH_CD = #{code}</if>
+         START WITH A.PR_PARISH_CD IS NULL
+       CONNECT BY PRIOR A.PARISH_CD = A.PR_PARISH_CD AND A.CORP_CD = #{corpCd}
+         ORDER SIBLINGS BY A.SORT_SEQ, A.PARISH_CD
+    </select>
+
+    <!-- 헌금 종류 (vm-combo table-id="CHM_OFFERING_TP") -->
+    <select id="CHM_OFFERING_TP" resultType="erpmap">
+        /* com.vmerp.business.common.codename.CodeNameCmmMapper | ${tableId} */
+        SELECT A.OFFERING_CD AS CODE
+             , A.OFFERING_NM AS NAME
+             , A.OFFERING_GRP
+             , A.ACCT_CD
+             , A.DEPOSIT_METHOD_TP
+             , A.RECEIPT_YN
+          FROM CHM_OFFERING_TP A
+         WHERE A.CORP_CD = #{corpCd}
+           AND A.USE_YN = '1'
+        <if test="code != null and code != ''">AND A.OFFERING_CD = #{code}</if>
+         ORDER BY A.SORT_SEQ, A.OFFERING_CD
+    </select>

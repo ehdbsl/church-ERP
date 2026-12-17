@@ -1,0 +1,5 @@
+<!-- 교회 ERP (chm) -->
+<script src="app/chm/member-mgm/member-reg/member-reg.controller.js" type="text/javascript"></script>
+<script src="app/chm/parish-mgm/parish-reg/parish-reg.controller.js" type="text/javascript"></script>
+<script src="app/chm/parish-mgm/attend-reg/attend-reg.controller.js" type="text/javascript"></script>
+<script src="app/chm/offering-mgm/offering-quick-reg/offering-quick-reg.controller.js" type="text/javascript"></script>
