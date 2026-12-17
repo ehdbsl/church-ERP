@@ -1,0 +1,71 @@
+<div ng-controller="NewcomerRegController as vm" data-ng-init="vm.vmInit(menu)"><!-- 교회 ERP 새가족 등록·정착 관리 (MBR-06, REQ-MBR-F-006) : 조회조건 + KPI + 편집 그리드 -->
+    <vm-form-title title="{{ '조회조건' | translate }}">
+        <vm-form-group>
+            <vm-form-label>{{ '등록기간' | translate }}</vm-form-label>
+            <vm-form-control>
+                <div class="display-flex">
+                    <vm-datepicker ng-model="vm.condData.entryDtFr" type="Date"></vm-datepicker>
+                    <span class="m-l-5 m-r-5">~</span>
+                    <vm-datepicker ng-model="vm.condData.entryDtTo" type="Date"></vm-datepicker>
+                </div>
+            </vm-form-control>
+            <vm-form-label>{{ '정착단계' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-combo option-first="all" table-id="SYS_CODE" code="CHM005" ng-model="vm.condData.newcomerStep"></vm-combo>
+            </vm-form-control>
+            <vm-form-label>{{ '관리상태' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-combo option-first="all" table-id="SYS_CODE" code="CHM012" ng-model="vm.condData.newcomerSt"></vm-combo>
+            </vm-form-control>
+        </vm-form-group>
+        <vm-form-group>
+            <vm-form-label>{{ '담당 교역자' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-popup vm="vm" popup-name="empSearchPopup" code-model="vm.condData.pastorEmpNo" name-model="vm.condData.pastorEmpNm"></vm-popup>
+            </vm-form-control>
+            <vm-form-label>{{ '교구' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-combo option-first="all" table-id="CHM_PARISH" ng-model="vm.condData.parishCd"></vm-combo>
+            </vm-form-control>
+            <vm-form-label></vm-form-label>
+            <vm-form-control>
+                <span>{{ '기간 새가족' | translate }} <b>{{vm.summary.newCnt | number}}</b>명 /
+                    {{ '교육 진행중' | translate }} <b class="text-primary">{{vm.summary.eduCnt | number}}</b>명 /
+                    {{ '정착 완료(전환)' | translate }} <b class="text-success">{{vm.summary.convertCnt | number}}</b>명 ({{vm.summary.convertRate}}%) /
+                    {{ '전환 대기' | translate }} <b>{{vm.summary.waitCnt | number}}</b>명 /
+                    {{ '연락 두절·보류' | translate }} <b class="text-danger">{{vm.summary.holdCnt | number}}</b>명</span>
+            </vm-form-control>
+        </vm-form-group>
+    </vm-form-title>
+
+    <div class="row">
+        <div class="col-md-12">
+            <div class="btn-group pull-right m-b-5">
+                <button class="btn" type="button" ng-click="vm.openMemberReg()">{{ '신규 등록' | translate }}</button>
+                <button class="btn btn-primary" type="button" ng-click="vm.convert()">{{ '정식교인 전환' | translate }}</button>
+                <button class="btn" type="button" ng-click="vm.sendMsg()">{{ '알림톡 발송' | translate }}</button>
+            </div>
+            <vm-grid vm="vm" control-name="flex" vm-grid-form-id="flexForm" vm-title="{{ '새가족 명단 (단계 완료일 입력 → 저장)' | translate }}" is-read-only="false" allow-add-new="false">
+                <wj-flex-grid-column binding="chk" header="{{ '선택' | translate }}" width="50" data-type="Boolean" input-type="Checkbox" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="corpCd" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="memberSt" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="newcomerStep" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="custCd" header="{{ '교인번호' | translate }}" width="100" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="custNm" header="{{ '성명' | translate }}" width="90" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="entryDt" header="{{ '등록일' | translate }}" width="96" data-type="Date" css-class="center" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="introducerNm" header="{{ '인도자' | translate }}" width="90" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="step10Dt" header="{{ '1단계 환영' | translate }}" width="100" data-type="Date" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="step20Dt" header="{{ '2단계 새가족교육' | translate }}" width="120" data-type="Date" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="step30Dt" header="{{ '3단계 소그룹' | translate }}" width="100" data-type="Date" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="step40Dt" header="{{ '4단계 수료' | translate }}" width="100" data-type="Date" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="pastorEmpNo" header="{{ '담당' | translate }}" width="90" vm-popup-popup-name="empSearchPopup" vm-popup-code-model="pastorEmpNo" vm-popup-name-model="pastorEmpNm"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="pastorEmpNm" header="{{ '담당명' | translate }}" width="90" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="newcomerSt" header="{{ '상태' | translate }}" width="90" data-map="[{t:'SYS_CODE', c:'CHM012'}]" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="attendCnt" header="{{ '출석' | translate }}" width="55" data-type="Number" format="n0" css-class="right" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="parishNm" header="{{ '교구' | translate }}" width="100" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="hoMobilNo" header="{{ '휴대폰' | translate }}" width="120" vm-mask="tel" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="remarkTxt" header="{{ '비고' | translate }}" width="200" vm-maxlength="500"></wj-flex-grid-column>
+            </vm-grid>
+        </div>
+    </div>
+</div>

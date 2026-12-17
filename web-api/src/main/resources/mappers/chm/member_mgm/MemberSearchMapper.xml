@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.vmerp.business.chm.member_mgm.member_search.MemberSearchMapper">
+
+	<!-- 공통 조건 : 교인번호/성명, 교구(하위 포함), 직분, 상태, 연령, 탈퇴 포함 -->
+	<sql id="memberCond">
+     WHERE E.CORP_CD = #{corpCd}
+    <if test="keyword != null and keyword != ''">
+       AND (UPPER(E.CUST_CD) LIKE '%' || UPPER(#{keyword}) || '%' OR B.CUST_NM LIKE '%' || #{keyword} || '%')
+    </if>
+    <if test="parishCd != null and parishCd != ''">
+       AND E.PARISH_CD IN (SELECT X.PARISH_CD FROM CHM_PARISH X
+                            START WITH X.CORP_CD = #{corpCd} AND X.PARISH_CD = #{parishCd}
+                          CONNECT BY PRIOR X.PARISH_CD = X.PR_PARISH_CD AND X.CORP_CD = #{corpCd})
+    </if>
+    <if test="positionCd != null and positionCd != ''">
+       AND E.POSITION_CD = #{positionCd}
+    </if>
+    <if test="memberSt != null and memberSt != ''">
+       AND E.MEMBER_ST = #{memberSt}
+    </if>
+    <if test="dropOutYn == null or dropOutYn != '1'">
+       AND E.MEMBER_ST IN ('10','20','25')
+    </if>
+    <if test="ageFr != null">
+       AND E.BIRTH_DT IS NOT NULL AND TRUNC(MONTHS_BETWEEN(TRUNC(SYSDATE), E.BIRTH_DT) / 12) <![CDATA[ >= ]]> #{ageFr}
+    </if>
+    <if test="ageTo != null">
+       AND E.BIRTH_DT IS NOT NULL AND TRUNC(MONTHS_BETWEEN(TRUNC(SYSDATE), E.BIRTH_DT) / 12) <![CDATA[ <= ]]> #{ageTo}
+    </if>
+	</sql>
+
+	<select id="selectMemberList" resultType="erpmap">
+	/* MemberSearchMapper.xml | selectMemberList */
+    SELECT E.CORP_CD
+         , E.CUST_CD                                   /* 교인번호 */
+         , B.CUST_NM                                   /* 성명 */
+         , S.SEX_TP2                                   /* 성별 SFI024 */
+         , E.BIRTH_DT                                  /* 생년월일 */
+         , CASE WHEN E.BIRTH_DT IS NULL THEN NULL
+                ELSE TRUNC(MONTHS_BETWEEN(TRUNC(SYSDATE), E.BIRTH_DT) / 12) END AS AGE
+         , E.PARISH_CD
+         /* 최상위 교구명 (소속 노드에서 루트까지 거슬러 올라간 레벨1) */
+         , (SELECT P.PARISH_NM FROM CHM_PARISH P
+             WHERE P.CORP_CD = E.CORP_CD AND P.PR_PARISH_CD IS NULL AND ROWNUM = 1
+             START WITH P.CORP_CD = E.CORP_CD AND P.PARISH_CD = E.PARISH_CD
+           CONNECT BY PRIOR P.PR_PARISH_CD = P.PARISH_CD AND P.CORP_CD = E.CORP_CD) AS PARISH_NM
+         /* 소속 노드명 (구역·셀) */
+         , (SELECT P.PARISH_NM FROM CHM_PARISH P WHERE P.CORP_CD = E.CORP_CD AND P.PARISH_CD = E.PARISH_CD) AS SUB_PARISH_NM
+         , E.POSITION_CD                                /* 직분 CHM002 */
+         , E.MEMBER_ST                                  /* 상태 CHM003 */
+         , B.HO_MOBIL_NO                                /* 휴대폰 */
+         , E.FAMILY_ID
+         , (SELECT H.CUST_NM FROM CMM_CUST H WHERE H.CORP_CD = E.CORP_CD AND H.CUST_CD = E.FAMILY_ID) AS FAMILY_HEAD_NM  /* 세대주 */
+         , E.ENTRY_DT                                   /* 등록일 */
+         , (SELECT MAX(T.ATTEND_DT) FROM CHM_ATTEND T
+             WHERE T.CORP_CD = E.CORP_CD AND T.CUST_CD = E.CUST_CD AND T.ATTEND_YN = '1') AS LAST_ATTEND_DT   /* 최근 출석 */
+         , E.PASTOR_EMP_NO
+         , (SELECT M.EMP_NM FROM CMM_EMP M WHERE M.CORP_CD = E.CORP_CD AND M.EMP_NO = E.PASTOR_EMP_NO) AS PASTOR_EMP_NM
+         , E.DROP_OUT_TP                                /* 탈퇴사유 CHM010 */
+         , S.DROP_OUT_DT
+         , COALESCE(E.RECV_AGREE_YN, '1') AS RECV_AGREE_YN
+         , '0' AS CHK
+      FROM CHM_MEMBER_EXT E
+           INNER JOIN CMM_CUST B
+                   ON E.CORP_CD = B.CORP_CD
+                  AND E.CUST_CD = B.CUST_CD
+           LEFT OUTER JOIN CMM_CUST_SPONSOR S
+                   ON E.CORP_CD = S.CORP_CD
+                  AND E.CUST_CD = S.CUST_CD
+    <include refid="memberCond"/>
+     ORDER BY E.PARISH_CD, E.POSITION_CD, B.CUST_NM, E.CUST_CD
+	</select>
+
+	<select id="selectMemberSummary" resultType="erpmap">
+	/* MemberSearchMapper.xml | selectMemberSummary */
+    SELECT COUNT(*) AS TOTAL_CNT
+         , SUM(CASE WHEN E.MEMBER_ST = '20' THEN 1 ELSE 0 END) AS REGULAR_CNT
+         , SUM(CASE WHEN E.MEMBER_ST = '10' THEN 1 ELSE 0 END) AS NEWCOMER_CNT
+         , SUM(CASE WHEN E.MEMBER_ST = '25' THEN 1 ELSE 0 END) AS ABSENT_CNT
+         , SUM(CASE WHEN E.MEMBER_ST IN ('30','40','50') THEN 1 ELSE 0 END) AS EXCLUDE_CNT
+      FROM CHM_MEMBER_EXT E
+           INNER JOIN CMM_CUST B
+                   ON E.CORP_CD = B.CORP_CD
+                  AND E.CUST_CD = B.CUST_CD
+    <include refid="memberCond"/>
+	</select>
+</mapper>

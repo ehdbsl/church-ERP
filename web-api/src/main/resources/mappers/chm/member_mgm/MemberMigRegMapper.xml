@@ -1,0 +1,233 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.vmerp.business.chm.member_mgm.member_mig_reg.MemberMigRegMapper">
+
+	<!-- 회차 검증 목록 -->
+	<select id="selectMigList" resultType="erpmap">
+	/* MemberMigRegMapper.xml | selectMigList */
+    SELECT A.CORP_CD
+         , A.MIG_SEQ
+         , A.ROW_NO
+         , A.CUST_CD
+         , A.CUST_NM
+         , A.SEX_TP2
+         , A.BIRTH_DT_TXT
+         , A.MOBIL_NO_TXT
+         , A.EMAIL_ID
+         , A.ADDR_TXT
+         , A.PARISH_NM
+         , A.PARISH_CD
+         , A.POSITION_NM
+         , A.POSITION_CD
+         , A.ENTRY_DT_TXT
+         , A.FAMILY_ID
+         , A.FAMILY_REL_NM
+         , COALESCE(A.VALID_ST, '10') AS VALID_ST
+         , CASE COALESCE(A.VALID_ST, '10') WHEN '10' THEN '정상' WHEN '20' THEN '경고' WHEN '30' THEN '오류' WHEN '40' THEN '이관완료' ELSE A.VALID_ST END AS VALID_ST_NM
+         , A.ERR_TXT
+         , A.DUP_ACTION_TP
+         , CASE A.DUP_ACTION_TP WHEN '10' THEN '덮어쓰기' WHEN '20' THEN '건너뛰기' ELSE NULL END AS DUP_ACTION_NM
+         , A.INSERT_DATETIME
+      FROM CHM_MIG_MEMBER A
+     WHERE A.CORP_CD = #{corpCd}
+       AND A.MIG_SEQ = #{migSeq}
+    <if test="validSt != null and validSt != ''">
+       AND COALESCE(A.VALID_ST, '10') = #{validSt}
+    </if>
+     ORDER BY A.ROW_NO
+	</select>
+
+	<select id="selectMigSummary" resultType="erpmap">
+	/* MemberMigRegMapper.xml | selectMigSummary */
+    SELECT COUNT(*) AS UPLOAD_CNT
+         , SUM(CASE WHEN COALESCE(A.VALID_ST, '10') = '10' THEN 1 ELSE 0 END) AS OK_CNT
+         , SUM(CASE WHEN A.VALID_ST = '20' THEN 1 ELSE 0 END) AS WARN_CNT
+         , SUM(CASE WHEN A.VALID_ST = '30' THEN 1 ELSE 0 END) AS ERR_CNT
+         , SUM(CASE WHEN A.VALID_ST = '40' THEN 1 ELSE 0 END) AS DONE_CNT
+      FROM CHM_MIG_MEMBER A
+     WHERE A.CORP_CD = #{corpCd}
+       AND A.MIG_SEQ = #{migSeq}
+	</select>
+
+	<select id="selectNewMigSeq" resultType="int">
+	/* MemberMigRegMapper.xml | selectNewMigSeq */
+    SELECT COALESCE(MAX(A.MIG_SEQ), 0) + 1
+      FROM CHM_MIG_MEMBER A
+     WHERE A.CORP_CD = #{corpCd}
+	</select>
+
+	<insert id="insertMig">
+	/* MemberMigRegMapper.xml | insertMig */
+    INSERT INTO CHM_MIG_MEMBER (
+           CORP_CD, MIG_SEQ, ROW_NO, CUST_CD, CUST_NM, SEX_TP2, BIRTH_DT_TXT, MOBIL_NO_TXT, EMAIL_ID, ADDR_TXT
+         , PARISH_NM, PARISH_CD, POSITION_NM, POSITION_CD, ENTRY_DT_TXT, FAMILY_ID, FAMILY_REL_NM
+         , VALID_ST, ERR_TXT, DUP_ACTION_TP
+         , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME
+    ) VALUES (
+           #{corpCd}, #{migSeq}, #{rowNo}, #{custCd}, #{custNm}, #{sexTp2}, #{birthDtTxt}, #{mobilNoTxt}, #{emailId}, #{addrTxt}
+         , #{parishNm}, NULL, #{positionNm}, NULL, #{entryDtTxt}, #{familyId}, #{familyRelNm}
+         , COALESCE(#{validSt}, '10'), #{errTxt}, NULL
+         , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP
+    )
+	</insert>
+
+	<update id="updateMig">
+	/* MemberMigRegMapper.xml | updateMig */
+    UPDATE CHM_MIG_MEMBER
+       SET CUST_CD         = #{custCd}
+         , CUST_NM         = #{custNm}
+         , SEX_TP2         = #{sexTp2}
+         , BIRTH_DT_TXT    = #{birthDtTxt}
+         , MOBIL_NO_TXT    = #{mobilNoTxt}
+         , EMAIL_ID        = #{emailId}
+         , ADDR_TXT        = #{addrTxt}
+         , PARISH_NM       = #{parishNm}
+         , PARISH_CD       = NULL
+         , POSITION_NM     = #{positionNm}
+         , POSITION_CD     = NULL
+         , ENTRY_DT_TXT    = #{entryDtTxt}
+         , FAMILY_ID       = #{familyId}
+         , FAMILY_REL_NM   = #{familyRelNm}
+         , VALID_ST        = COALESCE(#{validSt}, '10')
+         , ERR_TXT         = #{errTxt}
+         , DUP_ACTION_TP   = NULL
+         , UPDATE_USER_ID  = #{updateUserId}
+         , UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHERE CORP_CD = #{corpCd}
+       AND MIG_SEQ = #{migSeq}
+       AND ROW_NO = #{rowNo}
+       AND COALESCE(VALID_ST, '10') <![CDATA[ <> ]]> '40'
+	</update>
+
+	<delete id="deleteMig">
+	/* MemberMigRegMapper.xml | deleteMig */
+    DELETE FROM CHM_MIG_MEMBER
+     WHERE CORP_CD = #{corpCd}
+       AND MIG_SEQ = #{migSeq}
+       AND ROW_NO = #{rowNo}
+       AND COALESCE(VALID_ST, '10') <![CDATA[ <> ]]> '40'
+	</delete>
+
+	<!-- 검증 결과 반영 (보정된 값 포함) -->
+	<update id="updateMigValid">
+	/* MemberMigRegMapper.xml | updateMigValid */
+    UPDATE CHM_MIG_MEMBER
+       SET CUST_CD         = #{custCd}
+         , SEX_TP2         = #{sexTp2}
+         , BIRTH_DT_TXT    = #{birthDtTxt}
+         , MOBIL_NO_TXT    = #{mobilNoTxt}
+         , ENTRY_DT_TXT    = #{entryDtTxt}
+         , PARISH_CD       = #{parishCd}
+         , POSITION_CD     = #{positionCd}
+         , VALID_ST        = #{validSt}
+         , ERR_TXT         = #{errTxt}
+         , DUP_ACTION_TP   = #{dupActionTp}
+         , UPDATE_USER_ID  = #{updateUserId}
+         , UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHERE CORP_CD = #{corpCd}
+       AND MIG_SEQ = #{migSeq}
+       AND ROW_NO = #{rowNo}
+	</update>
+
+	<update id="updateMigDone">
+	/* MemberMigRegMapper.xml | updateMigDone */
+    UPDATE CHM_MIG_MEMBER
+       SET CUST_CD         = #{custCd}
+         , VALID_ST        = '40'
+         , UPDATE_USER_ID  = #{updateUserId}
+         , UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHERE CORP_CD = #{corpCd}
+       AND MIG_SEQ = #{migSeq}
+       AND ROW_NO = #{rowNo}
+	</update>
+
+	<select id="selectDupInMig" resultType="int">
+	/* MemberMigRegMapper.xml | selectDupInMig */
+    SELECT COUNT(*)
+      FROM CHM_MIG_MEMBER A
+     WHERE A.CORP_CD = #{corpCd}
+       AND A.MIG_SEQ = #{migSeq}
+       AND A.ROW_NO <![CDATA[ <> ]]> #{rowNo}
+       AND UPPER(TRIM(A.CUST_CD)) = #{custCd}
+	</select>
+
+	<select id="selectCustCheck" resultType="map">
+	/* MemberMigRegMapper.xml | selectCustCheck */
+    SELECT B.CUST_CD
+      FROM CMM_CUST B
+     WHERE B.CORP_CD = #{corpCd}
+       AND B.CUST_CD = #{custCd}
+	</select>
+
+	<select id="selectSponsorCheck" resultType="map">
+	/* MemberMigRegMapper.xml | selectSponsorCheck */
+    SELECT S.CUST_CD
+      FROM CMM_CUST_SPONSOR S
+     WHERE S.CORP_CD = #{corpCd}
+       AND S.CUST_CD = #{custCd}
+	</select>
+
+	<!-- 교구명 → 교구코드 (사용중, 동명이면 최하위 레벨 우선) -->
+	<select id="selectParishCdByNm" resultType="string">
+	/* MemberMigRegMapper.xml | selectParishCdByNm */
+    SELECT X.PARISH_CD
+      FROM (SELECT P.PARISH_CD
+              FROM CHM_PARISH P
+             WHERE P.CORP_CD = #{corpCd}
+               AND P.USE_YN = '1'
+               AND REPLACE(P.PARISH_NM, ' ', '') = REPLACE(#{parishNm}, ' ', '')
+             ORDER BY P.PARISH_LV DESC, P.SORT_SEQ) X
+     WHERE ROWNUM = 1
+	</select>
+
+	<!-- 코드명 → 코드 -->
+	<select id="selectCodeByNm" resultType="string">
+	/* MemberMigRegMapper.xml | selectCodeByNm */
+    SELECT X.COMCD_CD
+      FROM (SELECT C.COMCD_CD
+              FROM SYS_CODE C
+             WHERE C.CLASS_CD = #{classCd}
+               AND C.USE_YN = '1'
+               AND REPLACE(C.COMCD_NM, ' ', '') = REPLACE(#{comcdNm}, ' ', '')
+             ORDER BY C.SORT) X
+     WHERE ROWNUM = 1
+	</select>
+
+	<!-- 덮어쓰기 : 거래처 기본 항목 -->
+	<update id="updateCustBasic">
+	/* MemberMigRegMapper.xml | updateCustBasic */
+    UPDATE CMM_CUST
+       SET CUST_NM         = #{custNm}
+         , HO_MOBIL_NO     = COALESCE(#{hoMobilNo}, HO_MOBIL_NO)
+         , HO_EMAIL_ID     = COALESCE(#{hoEmailId}, HO_EMAIL_ID)
+         , HO_ADDR_H       = COALESCE(#{hoAddrH}, HO_ADDR_H)
+         , UPDATE_USER_ID  = #{updateUserId}
+         , UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHERE CORP_CD = #{corpCd}
+       AND CUST_CD = #{custCd}
+	</update>
+
+	<!-- 덮어쓰기 : 교인 확장 MERGE (엑셀에 값이 있는 항목만 덮어씀) -->
+	<update id="mergeMemberExt">
+	/* MemberMigRegMapper.xml | mergeMemberExt */
+    MERGE INTO CHM_MEMBER_EXT T
+    USING (SELECT #{corpCd} AS CORP_CD, #{custCd} AS CUST_CD FROM DUAL) S
+       ON (T.CORP_CD = S.CORP_CD AND T.CUST_CD = S.CUST_CD)
+     WHEN MATCHED THEN
+          UPDATE SET T.PARISH_CD       = COALESCE(#{parishCd}, T.PARISH_CD)
+                   , T.POSITION_CD     = COALESCE(#{positionCd}, T.POSITION_CD)
+                   , T.BIRTH_DT        = COALESCE(#{birthDt}, T.BIRTH_DT)
+                   , T.ENTRY_DT        = COALESCE(#{entryDt}, T.ENTRY_DT)
+                   , T.FAMILY_ID       = COALESCE(#{familyId}, T.FAMILY_ID)
+                   , T.FAMILY_REL_TP   = COALESCE(#{familyRelTp}, T.FAMILY_REL_TP)
+                   , T.UPDATE_USER_ID  = #{updateUserId}
+                   , T.UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHEN NOT MATCHED THEN
+          INSERT (CORP_CD, CUST_CD, PARISH_CD, POSITION_CD, MEMBER_ST, ENTRY_DT, BIRTH_DT
+                , FAMILY_ID, FAMILY_REL_TP, HEAD_YN, RECV_AGREE_YN, AD_AGREE_YN
+                , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME)
+          VALUES (#{corpCd}, #{custCd}, #{parishCd}, #{positionCd}, '20', #{entryDt}, #{birthDt}
+                , COALESCE(#{familyId}, #{custCd}), COALESCE(#{familyRelTp}, '10'), COALESCE(#{headYn}, '1'), '1', '0'
+                , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP)
+	</update>
+</mapper>

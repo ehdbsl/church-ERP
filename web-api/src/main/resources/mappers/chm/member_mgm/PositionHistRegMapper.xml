@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.vmerp.business.chm.member_mgm.position_hist_reg.PositionHistRegMapper">
+
+	<!-- 직분 이력 (전 교인) : 교인코드, 직분, 임명일 기간, 현재직분만 -->
+	<select id="selectPositionHistList" resultType="erpmap">
+	/* PositionHistRegMapper.xml | selectPositionHistList */
+    SELECT H.CORP_CD
+         , H.CUST_CD
+         , B.CUST_NM
+         , H.HIST_SEQ
+         , H.POSITION_CD
+         , H.APPOINT_TP
+         , H.FR_DT
+         , H.TO_DT
+         , H.BASIS_TXT
+         , H.REMARK_TXT
+         , CASE WHEN H.TO_DT IS NULL THEN '1' ELSE '0' END AS CURRENT_YN
+         , E.PARISH_CD
+         , (SELECT P.PARISH_NM FROM CHM_PARISH P WHERE P.CORP_CD = E.CORP_CD AND P.PARISH_CD = E.PARISH_CD) AS PARISH_NM
+         , COALESCE((SELECT USER_NM FROM SYS_USER C WHERE C.USER_ID = H.INSERT_USER_ID AND C.CORP_CD = H.CORP_CD),H.INSERT_USER_ID) AS INSERT_USER_NM
+         , H.INSERT_DATETIME
+         , COALESCE((SELECT USER_NM FROM SYS_USER C WHERE C.USER_ID = H.UPDATE_USER_ID AND C.CORP_CD = H.CORP_CD),H.UPDATE_USER_ID) AS UPDATE_USER_NM
+         , H.UPDATE_DATETIME
+      FROM CHM_POSITION_HIST H
+           INNER JOIN CMM_CUST B
+                   ON H.CORP_CD = B.CORP_CD
+                  AND H.CUST_CD = B.CUST_CD
+           LEFT OUTER JOIN CHM_MEMBER_EXT E
+                   ON H.CORP_CD = E.CORP_CD
+                  AND H.CUST_CD = E.CUST_CD
+     WHERE H.CORP_CD = #{corpCd}
+    <if test="custCd != null and custCd != ''">
+       AND H.CUST_CD = #{custCd}
+    </if>
+    <if test="custNm != null and custNm != ''">
+       AND B.CUST_NM LIKE '%' || #{custNm} || '%'
+    </if>
+    <if test="positionCd != null and positionCd != ''">
+       AND H.POSITION_CD = #{positionCd}
+    </if>
+    <if test="frDt != null and frDt != ''">
+       AND H.FR_DT <![CDATA[ >= ]]> #{frDt}
+    </if>
+    <if test="toDt != null and toDt != ''">
+       AND H.FR_DT <![CDATA[ <= ]]> #{toDt}
+    </if>
+    <if test="currentOnlyYn != null and currentOnlyYn == '1'">
+       AND H.TO_DT IS NULL
+    </if>
+     ORDER BY H.CUST_CD, H.FR_DT DESC, H.HIST_SEQ DESC
+	</select>
+
+	<select id="selectMemberCheck" resultType="map">
+	/* PositionHistRegMapper.xml | selectMemberCheck */
+    SELECT E.CUST_CD
+      FROM CHM_MEMBER_EXT E
+     WHERE E.CORP_CD = #{corpCd}
+       AND E.CUST_CD = #{custCd}
+	</select>
+
+	<insert id="insertPositionHist">
+	<selectKey keyProperty="histSeq" order="BEFORE" resultType="_int">
+    SELECT COALESCE(MAX(H.HIST_SEQ), 0) + 1
+      FROM CHM_POSITION_HIST H
+     WHERE H.CORP_CD = #{corpCd}
+       AND H.CUST_CD = #{custCd}
+	</selectKey>
+	/* PositionHistRegMapper.xml | insertPositionHist */
+    INSERT INTO CHM_POSITION_HIST (
+           CORP_CD, CUST_CD, HIST_SEQ, POSITION_CD, APPOINT_TP, FR_DT, TO_DT, BASIS_TXT, REMARK_TXT
+         , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME
+    ) VALUES (
+           #{corpCd}, #{custCd}, #{histSeq}, #{positionCd}, COALESCE(#{appointTp}, '20'), #{frDt}, #{toDt}, #{basisTxt}, #{remarkTxt}
+         , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP
+    )
+	</insert>
+
+	<update id="updatePositionHist">
+	/* PositionHistRegMapper.xml | updatePositionHist */
+    UPDATE CHM_POSITION_HIST
+       SET POSITION_CD     = #{positionCd}
+         , APPOINT_TP      = #{appointTp}
+         , FR_DT           = #{frDt}
+         , TO_DT           = #{toDt}
+         , BASIS_TXT       = #{basisTxt}
+         , REMARK_TXT      = #{remarkTxt}
+         , UPDATE_USER_ID  = #{updateUserId}
+         , UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHERE CORP_CD = #{corpCd}
+       AND CUST_CD = #{custCd}
+       AND HIST_SEQ = #{histSeq}
+	</update>
+
+	<delete id="deletePositionHist">
+	/* PositionHistRegMapper.xml | deletePositionHist */
+    DELETE FROM CHM_POSITION_HIST
+     WHERE CORP_CD = #{corpCd}
+       AND CUST_CD = #{custCd}
+       AND HIST_SEQ = #{histSeq}
+	</delete>
+
+	<!-- 같은 교인의 종료일 없는 이전 임명(새 임명보다 이른 것)을 새 임명일 전날로 종료 -->
+	<update id="updateClosePrevPosition">
+	/* PositionHistRegMapper.xml | updateClosePrevPosition */
+    UPDATE CHM_POSITION_HIST
+       SET TO_DT           = #{frDt} - 1
+         , UPDATE_USER_ID  = #{updateUserId}
+         , UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHERE CORP_CD = #{corpCd}
+       AND CUST_CD = #{custCd}
+       AND HIST_SEQ <![CDATA[ <> ]]> #{histSeq}
+       AND TO_DT IS NULL
+       AND FR_DT <![CDATA[ < ]]> #{frDt}
+	</update>
+
+	<!-- 종료일 없는 이력 중 임명일이 가장 최근인 직분을 현재 직분으로 (MemberRegMapper.updateCurrentPosition 복제) -->
+	<update id="updateCurrentPosition">
+	/* PositionHistRegMapper.xml | updateCurrentPosition */
+    UPDATE CHM_MEMBER_EXT E
+       SET E.POSITION_CD = (SELECT X.POSITION_CD
+                              FROM (SELECT H.POSITION_CD
+                                      FROM CHM_POSITION_HIST H
+                                     WHERE H.CORP_CD = #{corpCd}
+                                       AND H.CUST_CD = #{custCd}
+                                       AND H.TO_DT IS NULL
+                                     ORDER BY H.FR_DT DESC, H.HIST_SEQ DESC) X
+                             WHERE ROWNUM = 1)
+         , E.UPDATE_USER_ID  = #{updateUserId}
+         , E.UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHERE E.CORP_CD = #{corpCd}
+       AND E.CUST_CD = #{custCd}
+       AND EXISTS (SELECT 1 FROM CHM_POSITION_HIST H WHERE H.CORP_CD = E.CORP_CD AND H.CUST_CD = E.CUST_CD)
+	</update>
+</mapper>

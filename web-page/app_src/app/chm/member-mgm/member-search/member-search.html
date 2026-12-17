@@ -1,0 +1,74 @@
+<div ng-controller="MemberSearchController as vm" data-ng-init="vm.vmInit(menu)"><!-- 교회 ERP 교인 조회·검색 (MBR-04, REQ-MBR-F-004/007) : fim/spns-mgm/sponsor-search 확장 -->
+    <vm-form-title title="{{ '조회조건' | translate }}">
+        <vm-form-group>
+            <vm-form-label>{{ '교인번호/성명' | translate }}</vm-form-label>
+            <vm-form-control>
+                <input type="text" class="form-control" ng-model="vm.condData.keyword" maxlength="50" ng-keydown="$event.keyCode == 13 && vm.query()"/>
+            </vm-form-control>
+            <vm-form-label>{{ '교구·구역·셀' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-combo option-first="all" table-id="CHM_PARISH" ng-model="vm.condData.parishCd"></vm-combo>
+            </vm-form-control>
+            <vm-form-label>{{ '직분' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-combo option-first="all" table-id="SYS_CODE" code="CHM002" ng-model="vm.condData.positionCd"></vm-combo>
+            </vm-form-control>
+        </vm-form-group>
+        <vm-form-group>
+            <vm-form-label>{{ '상태' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-combo option-first="all" table-id="SYS_CODE" code="CHM003" ng-model="vm.condData.memberSt"></vm-combo>
+            </vm-form-control>
+            <vm-form-label>{{ '연령' | translate }}</vm-form-label>
+            <vm-form-control>
+                <div class="display-flex">
+                    <input type="text" class="form-control width-60 m-r-5" ng-model="vm.condData.ageFr" maxlength="3" vm-inputmask="number"/>
+                    <span class="m-r-5">~</span>
+                    <input type="text" class="form-control width-60 m-r-10" ng-model="vm.condData.ageTo" maxlength="3" vm-inputmask="number"/>
+                    <label class="checkbox-inline"><input type="checkbox" ng-model="vm.condData.dropOutYn" ng-true-value="'1'" ng-false-value="'0'"> {{ '탈퇴 포함' | translate }}</label>
+                </div>
+            </vm-form-control>
+            <vm-form-label></vm-form-label>
+            <vm-form-control>
+                <span>{{ '조회 결과' | translate }} <b>{{vm.summary.totalCnt | number}}</b>명 /
+                    {{ '정식교인' | translate }} <b class="text-primary">{{vm.summary.regularCnt | number}}</b> /
+                    {{ '새가족' | translate }} <b class="text-success">{{vm.summary.newcomerCnt | number}}</b> /
+                    {{ '장기결석' | translate }} <b class="text-warning">{{vm.summary.absentCnt | number}}</b> /
+                    {{ '이명·별세·탈퇴(제외)' | translate }} <b class="text-danger">{{vm.summary.excludeCnt | number}}</b></span>
+            </vm-form-control>
+        </vm-form-group>
+    </vm-form-title>
+
+    <div class="row">
+        <div class="col-md-12">
+            <div class="btn-group pull-right m-b-5">
+                <button class="btn" type="button" ng-click="vm.openMemberReg()">{{ '교인 등록 바로가기' | translate }}</button>
+                <button class="btn btn-primary" type="button" ng-click="vm.addMsgTarget()">{{ '알림톡 대상 추가' | translate }}</button>
+            </div>
+            <vm-grid vm="vm" control-name="flex" vm-grid-form-id="flexForm" vm-title="{{ '교인 목록 (더블클릭 → 교인 등록)' | translate }}" is-read-only="false" allow-add-new="false" class="vm-grid-double-click">
+                <wj-flex-grid-column binding="chk" header="{{ '선택' | translate }}" width="50" data-type="Boolean" input-type="Checkbox" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="corpCd" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="custCd" header="{{ '교인번호' | translate }}" width="100" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="custNm" header="{{ '성명' | translate }}" width="100" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="sexTp2" header="{{ '성별' | translate }}" width="60" data-map="[{t:'SYS_CODE', c:'SFI024'}]" css-class="center" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="birthDt" header="{{ '생년월일' | translate }}" width="96" data-type="Date" css-class="center" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="age" header="{{ '나이' | translate }}" width="55" data-type="Number" format="n0" css-class="right" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="parishNm" header="{{ '교구' | translate }}" width="100" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="subParishNm" header="{{ '구역·셀' | translate }}" width="110" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="positionCd" header="{{ '직분' | translate }}" width="90" data-map="[{t:'SYS_CODE', c:'CHM002'}]" css-class="center" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="memberSt" header="{{ '상태' | translate }}" width="90" data-map="[{t:'SYS_CODE', c:'CHM003'}]" css-class="center" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="hoMobilNo" header="{{ '휴대폰' | translate }}" width="120" vm-mask="tel" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="familyHeadNm" header="{{ '세대주' | translate }}" width="90" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="entryDt" header="{{ '등록일' | translate }}" width="96" data-type="Date" css-class="center" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="lastAttendDt" header="{{ '최근 출석' | translate }}" width="96" data-type="Date" css-class="center" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="pastorEmpNm" header="{{ '담당 교역자' | translate }}" width="100" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="dropOutTp" header="{{ '탈퇴사유' | translate }}" width="90" data-map="[{t:'SYS_CODE', c:'CHM010'}]" css-class="center" vm-readonly="true" vm-is-col-pick="true" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="dropOutDt" header="{{ '탈퇴일자' | translate }}" width="96" data-type="Date" css-class="center" vm-readonly="true" vm-is-col-pick="true" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="recvAgreeYn" header="{{ '수신동의' | translate }}" width="70" data-map="[{t:'SYS_CODE', c:'SYS009'}]" css-class="center" vm-readonly="true" vm-is-col-pick="true" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="familyId" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="parishCd" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="pastorEmpNo" visible="false"></wj-flex-grid-column>
+            </vm-grid>
+        </div>
+    </div>
+</div>

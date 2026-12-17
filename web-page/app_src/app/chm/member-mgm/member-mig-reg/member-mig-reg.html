@@ -1,0 +1,72 @@
+<div ng-controller="MemberMigRegController as vm" data-ng-init="vm.vmInit(menu)"><!-- 교회 ERP 교인 데이터 일괄 이관(엑셀) (MBR-09, REQ-MBR-F-009) : 그리드 적재 → 검증 → 이관 -->
+    <vm-form-title title="{{ '이관 회차' | translate }}">
+        <vm-form-group>
+            <vm-form-label require-mark>{{ '회차' | translate }}</vm-form-label>
+            <vm-form-control>
+                <div class="display-flex">
+                    <input type="text" class="form-control width-80 m-r-5" ng-model="vm.condData.migSeq" maxlength="10" vm-inputmask="number" ng-keydown="$event.keyCode == 13 && vm.query()"/>
+                    <button class="btn" type="button" ng-click="vm.newMigSeq()">{{ '신규 회차' | translate }}</button>
+                </div>
+            </vm-form-control>
+            <vm-form-label>{{ '검증 결과' | translate }}</vm-form-label>
+            <vm-form-control>
+                <select class="form-control" ng-model="vm.condData.validSt" ng-options="o.cd as o.nm for o in vm.validStList"></select>
+            </vm-form-control>
+            <vm-form-label>{{ '중복 교인번호' | translate }}</vm-form-label>
+            <vm-form-control>
+                <label class="radio-inline"><input type="radio" ng-model="vm.condData.dupActionTp" value="10"> {{ '덮어쓰기' | translate }}</label>
+                <label class="radio-inline"><input type="radio" ng-model="vm.condData.dupActionTp" value="20"> {{ '건너뛰기' | translate }}</label>
+            </vm-form-control>
+        </vm-form-group>
+        <vm-form-group>
+            <vm-form-label>{{ '엑셀 파일' | translate }}</vm-form-label>
+            <vm-form-control colspan="3">
+                <div class="display-flex">
+                    <button class="btn m-r-5" type="button" ng-click="vm.downloadTemplate()">{{ '양식 다운로드' | translate }}</button>
+                    <button class="btn m-r-10" type="button" ng-click="vm.uploadExcel()">{{ '업로드·검증' | translate }}</button>
+                    <span class="text-muted">{{ '엑셀 업로드는 준비중입니다. 엑셀에서 복사한 행을 그리드에 붙여넣거나 행추가로 입력 후 저장 → 검증 → 이관 순서로 진행하세요.' | translate }}</span>
+                </div>
+            </vm-form-control>
+            <vm-form-label></vm-form-label>
+            <vm-form-control>
+                <span>{{ '업로드 행' | translate }} <b>{{vm.summary.uploadCnt | number}}</b> /
+                    {{ '정상' | translate }} <b class="text-primary">{{vm.summary.okCnt | number}}</b> /
+                    {{ '경고(자동 보정)' | translate }} <b class="text-warning">{{vm.summary.warnCnt | number}}</b> /
+                    {{ '오류(제외)' | translate }} <b class="text-danger">{{vm.summary.errCnt | number}}</b> /
+                    {{ '이관완료' | translate }} <b class="text-success">{{vm.summary.doneCnt | number}}</b></span>
+            </vm-form-control>
+        </vm-form-group>
+    </vm-form-title>
+
+    <div class="row">
+        <div class="col-md-12">
+            <div class="btn-group pull-right m-b-5">
+                <button class="btn" type="button" ng-click="vm.validate()">{{ '검증 실행' | translate }}</button>
+                <button class="btn btn-primary" type="button" ng-click="vm.execute()">{{ '이관 실행 (정상·경고만)' | translate }}</button>
+            </div>
+            <vm-grid vm="vm" control-name="flex" vm-grid-form-id="flexForm" vm-title="{{ '검증 결과 (엑셀 붙여넣기 가능)' | translate }}" is-read-only="false">
+                <wj-flex-grid-column binding="corpCd" visible="false" default-value="{{vmerp.corpCd()}}"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="migSeq" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="validSt" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="rowNo" header="{{ '행' | translate }}" width="55" data-type="Number" format="n0" css-class="right" vm-required></wj-flex-grid-column>
+                <wj-flex-grid-column binding="custCd" header="{{ '교인번호' | translate }}" width="100" vm-maxlength="10"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="custNm" header="{{ '성명' | translate }}" width="90" vm-maxlength="50"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="sexTp2" header="{{ '성별' | translate }}" width="55" css-class="center" vm-maxlength="2"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="birthDtTxt" header="{{ '생년월일' | translate }}" width="96" css-class="center" vm-maxlength="20"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="mobilNoTxt" header="{{ '휴대폰' | translate }}" width="120" vm-maxlength="30"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="emailId" header="{{ '이메일' | translate }}" width="150" vm-maxlength="100"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="addrTxt" header="{{ '주소' | translate }}" width="200" vm-maxlength="300"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="parishNm" header="{{ '교구' | translate }}" width="100" vm-maxlength="100"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="parishCd" header="{{ '교구코드' | translate }}" width="80" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="positionNm" header="{{ '직분' | translate }}" width="80" vm-maxlength="50"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="positionCd" header="{{ '직분코드' | translate }}" width="70" css-class="center" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="entryDtTxt" header="{{ '등록일' | translate }}" width="96" css-class="center" vm-maxlength="20"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="familyId" header="{{ '세대주 번호' | translate }}" width="100" vm-maxlength="10"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="familyRelNm" header="{{ '세대주 관계' | translate }}" width="90" vm-maxlength="20"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="validStNm" header="{{ '검증 결과' | translate }}" width="80" css-class="center" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="errTxt" header="{{ '오류 내용' | translate }}" width="300" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="dupActionNm" header="{{ '중복 처리' | translate }}" width="80" css-class="center" vm-readonly="true"></wj-flex-grid-column>
+            </vm-grid>
+        </div>
+    </div>
+</div>

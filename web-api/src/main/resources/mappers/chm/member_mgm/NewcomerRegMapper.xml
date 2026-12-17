@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.vmerp.business.chm.member_mgm.newcomer_reg.NewcomerRegMapper">
+
+	<!-- 새가족 대상 : 새가족(10) 또는 기간 내 등록 후 정착완료(50)된 교인 -->
+	<sql id="newcomerCond">
+     WHERE E.CORP_CD = #{corpCd}
+       AND (E.MEMBER_ST = '10' OR E.NEWCOMER_ST = '50')
+    <if test="entryDtFr != null and entryDtFr != ''">
+       AND E.ENTRY_DT <![CDATA[ >= ]]> #{entryDtFr}
+    </if>
+    <if test="entryDtTo != null and entryDtTo != ''">
+       AND E.ENTRY_DT <![CDATA[ <= ]]> #{entryDtTo}
+    </if>
+    <if test="newcomerStep != null and newcomerStep != ''">
+       AND E.NEWCOMER_STEP = #{newcomerStep}
+    </if>
+    <if test="newcomerSt != null and newcomerSt != ''">
+       AND E.NEWCOMER_ST = #{newcomerSt}
+    </if>
+    <if test="pastorEmpNo != null and pastorEmpNo != ''">
+       AND E.PASTOR_EMP_NO = #{pastorEmpNo}
+    </if>
+    <if test="parishCd != null and parishCd != ''">
+       AND E.PARISH_CD IN (SELECT X.PARISH_CD FROM CHM_PARISH X
+                            START WITH X.CORP_CD = #{corpCd} AND X.PARISH_CD = #{parishCd}
+                          CONNECT BY PRIOR X.PARISH_CD = X.PR_PARISH_CD AND X.CORP_CD = #{corpCd})
+    </if>
+	</sql>
+
+	<select id="selectNewcomerList" resultType="erpmap">
+	/* NewcomerRegMapper.xml | selectNewcomerList */
+    SELECT E.CORP_CD
+         , E.CUST_CD
+         , B.CUST_NM
+         , E.ENTRY_DT                                   /* 등록일 */
+         , E.INTRODUCER_CUST_CD
+         , COALESCE((SELECT I.CUST_NM FROM CMM_CUST I WHERE I.CORP_CD = E.CORP_CD AND I.CUST_CD = E.INTRODUCER_CUST_CD), '자진') AS INTRODUCER_NM
+         , (SELECT N.STEP_DT FROM CHM_NEWCOMER_STEP N WHERE N.CORP_CD = E.CORP_CD AND N.CUST_CD = E.CUST_CD AND N.STEP_CD = '10') AS STEP10_DT
+         , (SELECT N.STEP_DT FROM CHM_NEWCOMER_STEP N WHERE N.CORP_CD = E.CORP_CD AND N.CUST_CD = E.CUST_CD AND N.STEP_CD = '20') AS STEP20_DT
+         , (SELECT N.STEP_DT FROM CHM_NEWCOMER_STEP N WHERE N.CORP_CD = E.CORP_CD AND N.CUST_CD = E.CUST_CD AND N.STEP_CD = '30') AS STEP30_DT
+         , (SELECT N.STEP_DT FROM CHM_NEWCOMER_STEP N WHERE N.CORP_CD = E.CORP_CD AND N.CUST_CD = E.CUST_CD AND N.STEP_CD = '40') AS STEP40_DT
+         , E.NEWCOMER_STEP                              /* 현재 단계 CHM005 */
+         , COALESCE(E.NEWCOMER_ST, '10') AS NEWCOMER_ST /* 관리상태 CHM012 */
+         , E.MEMBER_ST
+         , E.PASTOR_EMP_NO
+         , (SELECT M.EMP_NM FROM CMM_EMP M WHERE M.CORP_CD = E.CORP_CD AND M.EMP_NO = E.PASTOR_EMP_NO) AS PASTOR_EMP_NM
+         , E.PARISH_CD
+         , (SELECT P.PARISH_NM FROM CHM_PARISH P WHERE P.CORP_CD = E.CORP_CD AND P.PARISH_CD = E.PARISH_CD) AS PARISH_NM
+         , B.HO_MOBIL_NO
+         , E.BIRTH_DT
+         , E.REMARK_TXT
+         , (SELECT COUNT(*) FROM CHM_ATTEND T
+             WHERE T.CORP_CD = E.CORP_CD AND T.CUST_CD = E.CUST_CD AND T.ATTEND_YN = '1'
+               AND T.ATTEND_DT <![CDATA[ >= ]]> COALESCE(E.ENTRY_DT, TRUNC(SYSDATE) - 90)) AS ATTEND_CNT  /* 등록 후 출석 횟수 */
+         , '0' AS CHK
+      FROM CHM_MEMBER_EXT E
+           INNER JOIN CMM_CUST B
+                   ON E.CORP_CD = B.CORP_CD
+                  AND E.CUST_CD = B.CUST_CD
+    <include refid="newcomerCond"/>
+     ORDER BY E.ENTRY_DT DESC, E.CUST_CD
+	</select>
+
+	<select id="selectNewcomerSummary" resultType="erpmap">
+	/* NewcomerRegMapper.xml | selectNewcomerSummary */
+    SELECT COUNT(*) AS NEW_CNT
+         , SUM(CASE WHEN E.NEWCOMER_ST = '20' THEN 1 ELSE 0 END) AS EDU_CNT
+         , SUM(CASE WHEN E.NEWCOMER_ST = '50' THEN 1 ELSE 0 END) AS CONVERT_CNT
+         , SUM(CASE WHEN E.NEWCOMER_ST = '40' THEN 1 ELSE 0 END) AS WAIT_CNT
+         , SUM(CASE WHEN E.NEWCOMER_ST = '30' THEN 1 ELSE 0 END) AS HOLD_CNT
+         , CASE WHEN COUNT(*) = 0 THEN 0
+                ELSE ROUND(SUM(CASE WHEN E.NEWCOMER_ST = '50' THEN 1 ELSE 0 END) * 100 / COUNT(*), 1) END AS CONVERT_RATE
+      FROM CHM_MEMBER_EXT E
+    <include refid="newcomerCond"/>
+	</select>
+
+	<select id="selectNewcomerCheck" resultType="map">
+	/* NewcomerRegMapper.xml | selectNewcomerCheck */
+    SELECT E.CUST_CD
+      FROM CHM_MEMBER_EXT E
+     WHERE E.CORP_CD = #{corpCd}
+       AND E.CUST_CD = #{custCd}
+       AND E.MEMBER_ST = '10'
+	</select>
+
+	<!-- 단계 완료일 MERGE. keepExistingYn='1' 이면 기존 완료일 유지(전환 시) -->
+	<update id="mergeNewcomerStep">
+	/* NewcomerRegMapper.xml | mergeNewcomerStep */
+    MERGE INTO CHM_NEWCOMER_STEP T
+    USING (SELECT #{corpCd} AS CORP_CD, #{custCd} AS CUST_CD, #{stepCd} AS STEP_CD FROM DUAL) S
+       ON (T.CORP_CD = S.CORP_CD AND T.CUST_CD = S.CUST_CD AND T.STEP_CD = S.STEP_CD)
+     WHEN MATCHED THEN
+          UPDATE SET T.STEP_DT         = CASE WHEN #{keepExistingYn} = '1' THEN T.STEP_DT ELSE #{stepDt} END
+                   , T.PASTOR_EMP_NO   = COALESCE(#{pastorEmpNo}, T.PASTOR_EMP_NO)
+                   , T.UPDATE_USER_ID  = #{updateUserId}
+                   , T.UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHEN NOT MATCHED THEN
+          INSERT (CORP_CD, CUST_CD, STEP_CD, STEP_DT, PASTOR_EMP_NO, REMARK_TXT
+                , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME)
+          VALUES (#{corpCd}, #{custCd}, #{stepCd}, #{stepDt}, #{pastorEmpNo}, NULL
+                , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP)
+	</update>
+
+	<delete id="deleteNewcomerStep">
+	/* NewcomerRegMapper.xml | deleteNewcomerStep */
+    DELETE FROM CHM_NEWCOMER_STEP
+     WHERE CORP_CD = #{corpCd}
+       AND CUST_CD = #{custCd}
+       AND STEP_CD = #{stepCd}
+	</delete>
+
+	<update id="updateNewcomerExt">
+	/* NewcomerRegMapper.xml | updateNewcomerExt */
+    UPDATE CHM_MEMBER_EXT
+       SET NEWCOMER_ST     = #{newcomerSt}
+         , NEWCOMER_STEP   = #{newcomerStep}
+         , PASTOR_EMP_NO   = #{pastorEmpNo}
+         , REMARK_TXT      = #{remarkTxt}
+         , UPDATE_USER_ID  = #{updateUserId}
+         , UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHERE CORP_CD = #{corpCd}
+       AND CUST_CD = #{custCd}
+	</update>
+
+	<!-- 정식교인 전환 -->
+	<update id="updateConvertMember">
+	/* NewcomerRegMapper.xml | updateConvertMember */
+    UPDATE CHM_MEMBER_EXT
+       SET MEMBER_ST       = '20'
+         , NEWCOMER_ST     = '50'
+         , NEWCOMER_STEP   = '40'
+         , UPDATE_USER_ID  = #{updateUserId}
+         , UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHERE CORP_CD = #{corpCd}
+       AND CUST_CD = #{custCd}
+       AND MEMBER_ST = '10'
+	</update>
+</mapper>
