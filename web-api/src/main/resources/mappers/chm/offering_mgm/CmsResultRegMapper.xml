@@ -1,0 +1,291 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.vmerp.business.chm.offering_mgm.cms_result_reg.CmsResultRegMapper">
+
+	<!-- 출금 결과 목록 : matchSt 탭 (''전체 / '50' 생성완료 / '40' 미매칭 / '90' 실패) -->
+	<select id="selectCmsResultList" resultType="erpmap">
+	/* CmsResultRegMapper.xml | selectCmsResultList */
+    SELECT R.CORP_CD
+         , R.WITHDRAW_DT
+         , R.RESULT_SEQ
+         , R.FILE_NM
+         , R.ACCT_HOLDER_NM
+         , R.BANK_CD
+         , R.ACCT_NO_MASK
+         , R.ACCT_NO_ENC
+         , R.WITHDRAW_AMT
+         , R.RESULT_CD
+         , R.RESULT_MSG
+         , R.CUST_CD
+         , B.CUST_NM
+         , R.OFFERING_CD
+         , T.OFFERING_NM
+         , R.MATCH_ST
+         , R.MATCH_REASON_TXT
+         , R.SUPPORT_DT
+         , R.SUPPORT_SEQ
+         , (SELECT PL.PLEDGE_AMT FROM CHM_CMS_PLEDGE PL
+             WHERE PL.CORP_CD = R.CORP_CD AND PL.CUST_CD = R.CUST_CD AND PL.ACCT_NO_ENC = R.ACCT_NO_ENC AND PL.OFFERING_CD = R.OFFERING_CD AND ROWNUM = 1) AS PLEDGE_AMT
+         , COALESCE((SELECT USER_NM FROM SYS_USER C WHERE C.USER_ID = R.UPDATE_USER_ID AND C.CORP_CD = R.CORP_CD), R.UPDATE_USER_ID) AS UPDATE_USER_NM
+         , R.UPDATE_DATETIME
+      FROM CHM_CMS_RESULT R
+           LEFT OUTER JOIN CMM_CUST B
+                   ON R.CORP_CD = B.CORP_CD AND R.CUST_CD = B.CUST_CD
+           LEFT OUTER JOIN CHM_OFFERING_TP T
+                   ON R.CORP_CD = T.CORP_CD AND R.OFFERING_CD = T.OFFERING_CD
+     WHERE R.CORP_CD = #{corpCd}
+    <if test="withdrawDt != null">
+       AND R.WITHDRAW_DT = TRUNC(#{withdrawDt})
+    </if>
+    <if test="fileNm != null and fileNm != ''">
+       AND R.FILE_NM = #{fileNm}
+    </if>
+    <if test="matchSt != null and matchSt != ''">
+       AND R.MATCH_ST = #{matchSt}
+    </if>
+     ORDER BY R.WITHDRAW_DT, R.RESULT_SEQ
+	</select>
+
+	<select id="selectCmsResultKpi" resultType="erpmap">
+	/* CmsResultRegMapper.xml | selectCmsResultKpi */
+    SELECT COUNT(*) AS TOTAL_CNT
+         , SUM(CASE WHEN R.RESULT_CD = '0000' THEN 1 ELSE 0 END) AS SUCCESS_CNT
+         , COALESCE(SUM(CASE WHEN R.RESULT_CD = '0000' THEN R.WITHDRAW_AMT ELSE 0 END), 0) AS SUCCESS_AMT
+         , SUM(CASE WHEN R.MATCH_ST = '50' THEN 1 ELSE 0 END) AS CREATED_CNT
+         , SUM(CASE WHEN R.MATCH_ST IN ('20','30') THEN 1 ELSE 0 END) AS MATCHED_CNT
+         , SUM(CASE WHEN R.MATCH_ST = '40' THEN 1 ELSE 0 END) AS UNMATCHED_CNT
+         , SUM(CASE WHEN R.MATCH_ST = '10' THEN 1 ELSE 0 END) AS WAIT_CNT
+         , SUM(CASE WHEN R.MATCH_ST = '90' OR R.RESULT_CD <![CDATA[ <> ]]> '0000' THEN 1 ELSE 0 END) AS FAILED_CNT
+      FROM CHM_CMS_RESULT R
+     WHERE R.CORP_CD = #{corpCd}
+    <if test="withdrawDt != null">
+       AND R.WITHDRAW_DT = TRUNC(#{withdrawDt})
+    </if>
+    <if test="fileNm != null and fileNm != ''">
+       AND R.FILE_NM = #{fileNm}
+    </if>
+	</select>
+
+	<select id="selectCmsFileList" resultType="erpmap">
+	/* CmsResultRegMapper.xml | selectCmsFileList */
+    SELECT R.FILE_NM, COUNT(*) AS ROW_CNT
+      FROM CHM_CMS_RESULT R
+     WHERE R.CORP_CD = #{corpCd}
+    <if test="withdrawDt != null">
+       AND R.WITHDRAW_DT = TRUNC(#{withdrawDt})
+    </if>
+     GROUP BY R.FILE_NM
+     ORDER BY R.FILE_NM
+	</select>
+
+	<!-- 자동 매칭 대상 : 출금 성공 + 대기/미매칭 -->
+	<select id="selectAutoMatchTarget" resultType="erpmap">
+	/* CmsResultRegMapper.xml | selectAutoMatchTarget */
+    SELECT R.CORP_CD, R.WITHDRAW_DT, R.RESULT_SEQ, R.ACCT_NO_ENC, R.ACCT_HOLDER_NM, R.WITHDRAW_AMT
+      FROM CHM_CMS_RESULT R
+     WHERE R.CORP_CD = #{corpCd}
+       AND R.WITHDRAW_DT = TRUNC(#{withdrawDt})
+       AND R.RESULT_CD = '0000'
+       AND R.MATCH_ST IN ('10','40')
+    <if test="fileNm != null and fileNm != ''">
+       AND R.FILE_NM = #{fileNm}
+    </if>
+     ORDER BY R.RESULT_SEQ
+	</select>
+
+	<select id="selectPledgeByAcct" resultType="erpmap">
+	/* CmsResultRegMapper.xml | selectPledgeByAcct */
+    SELECT PL.CUST_CD, PL.OFFERING_CD, PL.PLEDGE_AMT, PL.ACCT_HOLDER_NM
+      FROM CHM_CMS_PLEDGE PL
+     WHERE PL.CORP_CD = #{corpCd}
+       AND PL.ACCT_NO_ENC = #{acctNoEnc}
+       AND PL.USE_YN = '1'
+     ORDER BY PL.OFFERING_CD
+	</select>
+
+	<update id="updateCmsResultMatch">
+	/* CmsResultRegMapper.xml | updateCmsResultMatch */
+    UPDATE CHM_CMS_RESULT
+       SET CUST_CD          = #{custCd}
+         , OFFERING_CD      = #{offeringCd}
+         , MATCH_ST         = #{matchSt}
+         , MATCH_REASON_TXT = #{matchReasonTxt}
+         , UPDATE_USER_ID   = #{updateUserId}
+         , UPDATE_DATETIME  = CURRENT_TIMESTAMP
+     WHERE CORP_CD = #{corpCd}
+       AND WITHDRAW_DT = #{withdrawDt}
+       AND RESULT_SEQ = #{resultSeq}
+	</update>
+
+	<update id="updateCmsResultFailed">
+	/* CmsResultRegMapper.xml | updateCmsResultFailed */
+    UPDATE CHM_CMS_RESULT
+       SET MATCH_ST         = '90'
+         , MATCH_REASON_TXT = COALESCE(RESULT_MSG, '출금 실패 ' || RESULT_CD)
+         , UPDATE_USER_ID   = #{updateUserId}
+         , UPDATE_DATETIME  = CURRENT_TIMESTAMP
+     WHERE CORP_CD = #{corpCd}
+       AND WITHDRAW_DT = TRUNC(#{withdrawDt})
+       AND COALESCE(RESULT_CD, '') <![CDATA[ <> ]]> '0000'
+       AND MATCH_ST IN ('10','20','30','40')
+    <if test="fileNm != null and fileNm != ''">
+       AND FILE_NM = #{fileNm}
+    </if>
+	</update>
+
+	<!-- 헌금 생성 대상 : 매칭 완료 + 미생성 -->
+	<select id="selectCreateTarget" resultType="erpmap">
+	/* CmsResultRegMapper.xml | selectCreateTarget */
+    SELECT R.CORP_CD, R.WITHDRAW_DT, R.RESULT_SEQ, R.ACCT_HOLDER_NM, R.ACCT_NO_MASK, R.WITHDRAW_AMT, R.CUST_CD, R.OFFERING_CD
+      FROM CHM_CMS_RESULT R
+     WHERE R.CORP_CD = #{corpCd}
+       AND R.WITHDRAW_DT = TRUNC(#{withdrawDt})
+       AND R.RESULT_CD = '0000'
+       AND R.MATCH_ST IN ('20','30')
+       AND R.SUPPORT_SEQ IS NULL
+       AND R.CUST_CD IS NOT NULL
+       AND R.OFFERING_CD IS NOT NULL
+    <if test="fileNm != null and fileNm != ''">
+       AND R.FILE_NM = #{fileNm}
+    </if>
+     ORDER BY R.RESULT_SEQ
+	</select>
+
+	<select id="selectMemberOne" resultType="erpmap">
+	/* CmsResultRegMapper.xml | selectMemberOne */
+    SELECT A.CUST_CD
+         , B.CUST_NM
+         , A.SPONSOR_TP
+         , A.NONE_PROFIT_CORP_TP
+         , A.FUND_RAISER_TP
+         , A.DONATION_PARTY_TP
+      FROM CMM_CUST_SPONSOR A
+           INNER JOIN CMM_CUST B
+                   ON A.CORP_CD = B.CORP_CD
+                  AND A.CUST_CD = B.CUST_CD
+     WHERE A.CORP_CD = #{corpCd}
+       AND A.CUST_CD = #{custCdSponsor}
+	</select>
+
+	<select id="selectOfferingTp" resultType="erpmap">
+	/* CmsResultRegMapper.xml | selectOfferingTp */
+    SELECT T.OFFERING_CD, T.OFFERING_NM, T.ACCT_CD, T.BGT_CD, T.SUPPORT_KD, T.DEPOSIT_METHOD_TP, T.RECEIPT_YN
+      FROM CHM_OFFERING_TP T
+     WHERE T.CORP_CD = #{corpCd}
+       AND T.OFFERING_CD = #{offeringCd}
+       AND T.USE_YN = '1'
+	</select>
+
+	<select id="selectWeekCloseYn" resultType="string">
+	/* CmsResultRegMapper.xml | selectWeekCloseYn */
+    SELECT MAX(W.CLOSE_YN)
+      FROM CHM_WEEK_CLOSE W
+     WHERE W.CORP_CD = #{corpCd}
+       AND W.CLOSE_YEAR = #{closeYear}
+       AND W.CLOSE_WEEK = #{closeWeek}
+	</select>
+
+	<!-- OfferingQuickRegMapper.insertFimSupportReceive 복제 : 전표 없이 -->
+	<insert id="insertFimSupportReceive">
+	<selectKey keyProperty="supportSeq" order="BEFORE" resultType="_int">
+    SELECT COALESCE(MAX(A.SUPPORT_SEQ), 0) + 1 AS SUPPORT_SEQ
+      FROM FIM_SUPPORT_RECEIVE A
+     WHERE A.CORP_CD = #{corpCd}
+       AND A.SUPPORT_DT = #{supportDt}
+	</selectKey>
+	/* CmsResultRegMapper.xml | insertFimSupportReceive */
+    INSERT INTO FIM_SUPPORT_RECEIVE(
+           CORP_CD, SUPPORT_DT, SUPPORT_SEQ, SUPPORT_TP
+         , CUST_CD_SPONSOR, SPONSOR_NM, SPONSOR_TP, NONE_PROFIT_CORP_TP
+         , SPCM_NM, DEPOSIT_METHOD_TP, SUPPORT_AMT, SPCM_QTY, SPCM_UNIT_AMT, SPCM_CONV_AMT
+         , SUPPORT_KD, SUPPORT_TXT, FUND_RAISER_TP, DONATION_PARTY_TP
+         , UOA_CD, SLIP_NO, SLIP_SEQ, REG_DT, REG_DEPT_CD, REG_EMP_NO, REPT_ISSU_YN
+         , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME
+    ) VALUES (
+           #{corpCd}, #{supportDt}, #{supportSeq}, '1'
+         , #{custCdSponsor}, #{sponsorNm}, #{sponsorTp}, #{noneProfitCorpTp}
+         , #{spcmNm}, #{depositMethodTp}, #{supportAmt}, 0, 0, 0
+         , #{supportKd}, #{supportTxt}, #{fundRaiserTp}, #{donationPartyTp}
+         , #{uoaCd}, NULL, NULL, #{regDt}, #{regDeptCd}, #{regEmpNo}, '0'
+         , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP
+    )
+	</insert>
+
+	<!-- OfferingQuickRegMapper.insertChmOffering 복제 -->
+	<insert id="insertChmOffering">
+	/* CmsResultRegMapper.xml | insertChmOffering */
+    INSERT INTO CHM_OFFERING (
+           CORP_CD, SUPPORT_DT, SUPPORT_SEQ, OFFERING_CD, WORSHIP_CD, ENVELOPE_NO, BATCH_NO
+         , CLOSE_YEAR, CLOSE_WEEK, UNSIGNED_YN, MEMO_TXT
+         , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME
+    ) VALUES (
+           #{corpCd}, #{supportDt}, #{supportSeq}, #{offeringCd}, #{worshipCd}, #{envelopeNo}, #{batchNo}
+         , #{closeYear}, #{closeWeek}, COALESCE(#{unsignedYn}, '0'), #{memoTxt}
+         , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP
+    )
+	</insert>
+
+	<update id="updateCmsResultCreated">
+	/* CmsResultRegMapper.xml | updateCmsResultCreated */
+    UPDATE CHM_CMS_RESULT
+       SET MATCH_ST        = '50'
+         , SUPPORT_DT      = #{supportDt}
+         , SUPPORT_SEQ     = #{supportSeq}
+         , UPDATE_USER_ID  = #{updateUserId}
+         , UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHERE CORP_CD = #{corpCd}
+       AND WITHDRAW_DT = #{withdrawDt}
+       AND RESULT_SEQ = #{resultSeq}
+	</update>
+
+	<!-- 수동 행 추가 (결과 파일 업로드/파싱 전 임시 입력) -->
+	<insert id="insertCmsResult">
+	<selectKey keyProperty="resultSeq" order="BEFORE" resultType="_int">
+    SELECT COALESCE(MAX(R.RESULT_SEQ), 0) + 1
+      FROM CHM_CMS_RESULT R
+     WHERE R.CORP_CD = #{corpCd}
+       AND R.WITHDRAW_DT = TRUNC(#{withdrawDt})
+	</selectKey>
+	/* CmsResultRegMapper.xml | insertCmsResult */
+    INSERT INTO CHM_CMS_RESULT (
+           CORP_CD, WITHDRAW_DT, RESULT_SEQ, FILE_NM, ACCT_HOLDER_NM, BANK_CD, ACCT_NO_MASK, ACCT_NO_ENC
+         , WITHDRAW_AMT, RESULT_CD, RESULT_MSG, CUST_CD, OFFERING_CD, MATCH_ST, MATCH_REASON_TXT
+         , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME
+    ) VALUES (
+           #{corpCd}, TRUNC(#{withdrawDt}), #{resultSeq}, #{fileNm}, #{acctHolderNm}, #{bankCd}, #{acctNoMask}, #{acctNoEnc}
+         , #{withdrawAmt}, #{resultCd}, #{resultMsg}, #{custCd}, #{offeringCd}, #{matchSt}, #{matchReasonTxt}
+         , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP
+    )
+	</insert>
+
+	<!-- 수동 처리 : 헌금 미생성 행만 -->
+	<update id="updateCmsResultManual">
+	/* CmsResultRegMapper.xml | updateCmsResultManual */
+    UPDATE CHM_CMS_RESULT
+       SET ACCT_HOLDER_NM   = #{acctHolderNm}
+         , BANK_CD          = #{bankCd}
+         , ACCT_NO_MASK     = #{acctNoMask}
+         , WITHDRAW_AMT     = #{withdrawAmt}
+         , RESULT_CD        = #{resultCd}
+         , RESULT_MSG       = #{resultMsg}
+         , CUST_CD          = #{custCd}
+         , OFFERING_CD      = #{offeringCd}
+         , MATCH_ST         = #{matchSt}
+         , MATCH_REASON_TXT = #{matchReasonTxt}
+         , UPDATE_USER_ID   = #{updateUserId}
+         , UPDATE_DATETIME  = CURRENT_TIMESTAMP
+     WHERE CORP_CD = #{corpCd}
+       AND WITHDRAW_DT = #{withdrawDt}
+       AND RESULT_SEQ = #{resultSeq}
+       AND MATCH_ST <![CDATA[ <> ]]> '50'
+	</update>
+
+	<delete id="deleteCmsResult">
+	/* CmsResultRegMapper.xml | deleteCmsResult */
+    DELETE FROM CHM_CMS_RESULT
+     WHERE CORP_CD = #{corpCd}
+       AND WITHDRAW_DT = #{withdrawDt}
+       AND RESULT_SEQ = #{resultSeq}
+       AND MATCH_ST <![CDATA[ <> ]]> '50'
+	</delete>
+</mapper>

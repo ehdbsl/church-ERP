@@ -1,0 +1,94 @@
+<div ng-controller="PledgeSearchController as vm" data-ng-init="vm.vmInit(menu)"><!-- 교회 ERP 작정(약정) 헌금 진척 조회 (DON-08, REQ-DON-F-008) -->
+    <vm-form-title title="{{ '조회조건' | translate }}">
+        <vm-form-group>
+            <vm-form-label require-mark>{{ '작정 연도' | translate }}</vm-form-label>
+            <vm-form-control>
+                <select class="form-control width-100" ng-model="vm.condData.pledgeYear" ng-options="y for y in vm.years"></select>
+            </vm-form-control>
+            <vm-form-label>{{ '헌금 종류' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-combo option-first="all" table-id="CHM_OFFERING_TP" ng-model="vm.condData.offeringCd"></vm-combo>
+            </vm-form-control>
+            <vm-form-label>{{ '교구' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-combo option-first="all" table-id="CHM_PARISH" ng-model="vm.condData.parishCd"></vm-combo>
+            </vm-form-control>
+        </vm-form-group>
+        <vm-form-group>
+            <vm-form-label>{{ '진척' | translate }}</vm-form-label>
+            <vm-form-control>
+                <select class="form-control width-120" ng-model="vm.condData.progressTp">
+                    <option value="">{{ '전체' | translate }}</option>
+                    <option value="10">{{ '완납(100%)' | translate }}</option>
+                    <option value="20">{{ '진행(50~99%)' | translate }}</option>
+                    <option value="30">{{ '50% 미만' | translate }}</option>
+                </select>
+            </vm-form-control>
+            <vm-form-label></vm-form-label>
+            <vm-form-control>
+                <label class="checkbox-inline"><input type="checkbox" ng-model="vm.condData.familySumYn" ng-true-value="'1'" ng-false-value="'0'"> {{ '가족 합산(세대 기준)' | translate }}</label>
+            </vm-form-control>
+            <vm-form-label></vm-form-label>
+            <vm-form-control>
+                <button class="btn" type="button" ng-click="vm.sendEncourage()">{{ '독려 알림톡' | translate }}</button>
+                <span class="m-l-10 text-muted">{{ '50% 미만 교인에게 발송 화면으로 이동' | translate }}</span>
+            </vm-form-control>
+        </vm-form-group>
+    </vm-form-title>
+
+    <div class="row">
+        <div class="col-md-12">
+            <table class="table table-bordered table-condensed m-b-5" style="width:auto">
+                <tbody>
+                    <tr>
+                        <th class="center">{{ '작정 인원' | translate }}</th><td class="right"><b>{{vm.kpi.pledgeCnt | number}}</b>{{ '명' | translate }}</td>
+                        <th class="center">{{ '작정 총액' | translate }}</th><td class="right"><b>{{vm.kpi.pledgeAmt | number}}</b>{{ '원' | translate }}</td>
+                        <th class="center">{{ '납입 누계' | translate }}</th><td class="right"><b class="text-primary">{{vm.kpi.paidAmt | number}}</b>{{ '원' | translate }} ({{vm.kpi.paidRate}}%)</td>
+                        <th class="center">{{ '미납(50% 미만)' | translate }}</th><td class="right"><b class="text-danger">{{vm.kpi.underCnt | number}}</b>{{ '명' | translate }}</td>
+                    </tr>
+                </tbody>
+            </table>
+            <vm-grid vm="vm" control-name="flex" vm-title="{{ '교인별 작정 대비 납입' | translate }}" is-read-only="true" allow-add-new="false">
+                <wj-flex-grid-column binding="custCd" header="{{ '교인번호' | translate }}" width="100" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="custNm" header="{{ '성명' | translate }}" width="100"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="familyCnt" header="{{ '합산 인원' | translate }}" width="70" data-type="Number" format="n0" css-class="right"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="parishNm" header="{{ '교구' | translate }}" width="110"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="offeringNm" header="{{ '헌금 종류' | translate }}" width="110"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="pledgeDt" header="{{ '작정일' | translate }}" width="100" data-type="Date" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="pledgeAmt" header="{{ '작정 금액' | translate }}" width="120" data-type="Number" format="n0" css-class="right" aggregate="Sum"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="paidAmt" header="{{ '납입 누계' | translate }}" width="120" data-type="Number" format="n0" css-class="right" aggregate="Sum"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="progressRate" header="{{ '진척률(%)' | translate }}" width="90" data-type="Number" format="n1" css-class="right"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="balanceAmt" header="{{ '잔액' | translate }}" width="120" data-type="Number" format="n0" css-class="right" aggregate="Sum"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="lastPaidDt" header="{{ '최근 납입' | translate }}" width="100" data-type="Date" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="payMethodTp" header="{{ '납입 방식' | translate }}" width="90" data-map="[{t:'SYS_CODE', c:'SFI041'}]" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="progressTxt" header="{{ '비고' | translate }}" width="90" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="remarkTxt" header="{{ '작정 비고' | translate }}" width="160"></wj-flex-grid-column>
+            </vm-grid>
+        </div>
+    </div>
+
+    <div class="row m-t-10">
+        <div class="col-md-12">
+            <div class="btn-group pull-right m-b-5">
+                <button class="btn" type="button" ng-click="vm.queryPledge()">{{ '작정 조회' | translate }}</button>
+                <button class="btn" type="button" ng-click="vm.addRow()">{{ '작정 추가' | translate }}</button>
+                <button class="btn" type="button" ng-click="vm.deleteRow()">{{ '작정 삭제' | translate }}</button>
+                <button class="btn btn-primary" type="button" ng-click="vm.save()">{{ '작정 저장' | translate }}</button>
+            </div>
+            <vm-grid vm="vm" control-name="flexReg" vm-grid-form-id="flexRegForm" vm-title="{{ '작정 등록' | translate }}" is-read-only="false">
+                <wj-flex-grid-column binding="corpCd" visible="false" default-value="{{vmerp.corpCd()}}"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="pledgeYear" header="{{ '연도' | translate }}" width="70" css-class="center" vm-required vm-maxlength="4"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="custCd" header="{{ '교인코드' | translate }}" width="100" vm-required vm-popup-popup-name="custSearchPopup" vm-popup-code-model="custCd" vm-popup-name-model="custNm" vm-popup-vm-popup-model="popupOptionCustCd"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="custNm" header="{{ '성명' | translate }}" width="100" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="offeringCd" header="{{ '헌금 종류' | translate }}" width="130" data-map="[{t:'CHM_OFFERING_TP'}]" vm-required></wj-flex-grid-column>
+                <wj-flex-grid-column binding="pledgeDt" header="{{ '작정일' | translate }}" width="100" data-type="Date" css-class="center" vm-required></wj-flex-grid-column>
+                <wj-flex-grid-column binding="pledgeAmt" header="{{ '작정 금액' | translate }}" width="120" data-type="Number" format="n0" css-class="right" vm-required></wj-flex-grid-column>
+                <wj-flex-grid-column binding="payMethodTp" header="{{ '납입 방식' | translate }}" width="90" data-map="[{t:'SYS_CODE', c:'SFI041'}]" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="familySumYn" header="{{ '가족 합산' | translate }}" width="70" data-type="Boolean" input-type="Checkbox" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="remarkTxt" header="{{ '비고' | translate }}" width="200" vm-maxlength="500"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="insertUserNm" header="{{ '등록자' | translate }}" width="100" vm-readonly="true" vm-is-col-pick="true" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="insertDatetime" header="{{ '등록일시' | translate }}" width="150" data-type="Date" format="{{gettextCatalog.getString('datetime')}}" vm-readonly="true" vm-is-col-pick="true" visible="false"></wj-flex-grid-column>
+            </vm-grid>
+        </div>
+    </div>
+</div>

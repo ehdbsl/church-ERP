@@ -1,0 +1,47 @@
+<div ng-controller="OfferingTpRegController as vm" data-ng-init="vm.vmInit(menu)"><!-- 교회 ERP 헌금 종류·목적 코드 관리 (DON-01, REQ-DON-F-001/002) -->
+    <vm-form-title title="{{ '조회조건' | translate }}">
+        <vm-form-group>
+            <vm-form-label>{{ '사용여부' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-combo option-first="all" table-id="SYS_CODE" code="SYS009" ng-model="vm.condData.useYn"></vm-combo>
+            </vm-form-control>
+            <vm-form-label>{{ '대분류' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-combo option-first="all" table-id="SYS_CODE" code="CHM007" ng-model="vm.condData.offeringGrp"></vm-combo>
+            </vm-form-control>
+            <vm-form-label></vm-form-label>
+            <vm-form-control>
+                <button class="btn" type="button" ng-click="vm.copyStandard()">{{ '표준 코드 세팅' | translate }}</button>
+                <span class="m-l-10 text-muted">{{ '템플릿(TPL_CHURCH)의 헌금 종류 중 현재 교회에 없는 코드만 복사합니다.' | translate }}</span>
+            </vm-form-control>
+        </vm-form-group>
+    </vm-form-title>
+
+    <div class="row">
+        <div class="col-md-12">
+            <vm-grid vm="vm" control-name="flex" vm-grid-form-id="flexForm" vm-title="{{ '헌금 종류 코드' | translate }}" is-read-only="false">
+                <wj-flex-grid-column binding="corpCd" visible="false" default-value="{{vmerp.corpCd()}}"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="useCnt" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="offeringCd" header="{{ '헌금코드' | translate }}" width="90" vm-maxlength="10" vm-required></wj-flex-grid-column>
+                <wj-flex-grid-column binding="offeringNm" header="{{ '헌금 종류' | translate }}" width="140" vm-maxlength="100" vm-required></wj-flex-grid-column>
+                <wj-flex-grid-column binding="offeringGrp" header="{{ '대분류' | translate }}" width="90" data-map="[{t:'SYS_CODE', c:'CHM007'}]" css-class="center" vm-required></wj-flex-grid-column>
+                <wj-flex-grid-column binding="acctCd" header="{{ '계정과목' | translate }}" width="100" css-class="center"
+                    vm-popup-popup-name="acctSearchPopup" vm-popup-code-model="acctCd" vm-popup-name-model="acctNm" vm-popup-vm-popup-model="popupOptionAcctCd"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="acctNm" header="{{ '계정과목명' | translate }}" width="140" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="bgtCd" header="{{ '예산과목' | translate }}" width="110" vm-maxlength="20"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="supportKd" header="{{ '후원금품유형' | translate }}" width="100" data-map="[{t:'SYS_CODE', c:'SFI040'}]" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="receiptYn" header="{{ '영수증 대상' | translate }}" width="80" data-type="Boolean" input-type="Checkbox" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="bulletinYn" header="{{ '주보 집계' | translate }}" width="80" data-type="Boolean" input-type="Checkbox" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="depositMethodTp" header="{{ '기본 수단' | translate }}" width="90" data-map="[{t:'SYS_CODE', c:'SFI041'}]" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="sortSeq" header="{{ '정렬' | translate }}" width="60" data-type="Number" format="n0" css-class="right"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="useYn" header="{{ '사용' | translate }}" width="60" data-type="Boolean" input-type="Checkbox" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="remarkTxt" header="{{ '비고' | translate }}" width="200" vm-maxlength="500"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="insertUserNm" header="{{ '등록자' | translate }}" width="100" vm-readonly="true" vm-is-col-pick="true" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="insertDatetime" header="{{ '등록일시' | translate }}" width="150" data-type="Date" format="{{gettextCatalog.getString('datetime')}}" vm-readonly="true" vm-is-col-pick="true" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="updateUserNm" header="{{ '수정자' | translate }}" width="100" vm-readonly="true" vm-is-col-pick="true" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="updateDatetime" header="{{ '수정일시' | translate }}" width="150" data-type="Date" format="{{gettextCatalog.getString('datetime')}}" vm-readonly="true" vm-is-col-pick="true" visible="false"></wj-flex-grid-column>
+            </vm-grid>
+            <p class="text-muted m-t-5">{{ '※ 헌금 등록 시 종류 선택 → 계정·예산과목 자동 세팅. 헌금 입력 이력이 있는 종류는 삭제 대신 사용여부를 해제합니다.' | translate }}</p>
+        </div>
+    </div>
+</div>

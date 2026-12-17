@@ -1,0 +1,81 @@
+<div ng-controller="BulletinReportController as vm" data-ng-init="vm.vmInit(menu)"><!-- 교회 ERP 주보용 헌금 집계표 (DON-09, REQ-DON-F-009) -->
+    <vm-form-title title="{{ '조회조건' | translate }}">
+        <vm-form-group>
+            <vm-form-label require-mark>{{ '연도' | translate }}</vm-form-label>
+            <vm-form-control>
+                <select class="form-control width-100" ng-model="vm.condData.closeYear" ng-options="y for y in vm.years" ng-change="vm.queryWeeks(false)"></select>
+            </vm-form-control>
+            <vm-form-label require-mark>{{ '주차' | translate }}</vm-form-label>
+            <vm-form-control>
+                <select class="form-control width-200" ng-model="vm.condData.closeWeek" ng-options="w.closeWeek as w.weekNm for w in vm.weeks"></select>
+            </vm-form-control>
+            <vm-form-label>{{ '양식' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-combo option-first="choose" table-id="SYS_CODE" code="CHM026" ng-model="vm.condData.formTp"></vm-combo>
+            </vm-form-control>
+        </vm-form-group>
+        <vm-form-group>
+            <vm-form-label>{{ '명단 표시' | translate }}</vm-form-label>
+            <vm-form-control>
+                <select class="form-control width-150" ng-model="vm.condData.maskYn">
+                    <option value="1">{{ '성명 마스킹(김○혜)' | translate }}</option>
+                    <option value="0">{{ '실명 표시' | translate }}</option>
+                </select>
+            </vm-form-control>
+            <vm-form-label>{{ '비교' | translate }}</vm-form-label>
+            <vm-form-control>
+                <label class="checkbox-inline"><input type="checkbox" ng-model="vm.condData.compareYn" ng-true-value="'1'" ng-false-value="'0'"> {{ '전주 대비 증감 표시' | translate }}</label>
+            </vm-form-control>
+            <vm-form-label></vm-form-label>
+            <vm-form-control>
+                <button class="btn" type="button" ng-click="vm.print()" ng-disabled="!vm.report">{{ '인쇄' | translate }}</button>
+                <button class="btn" type="button" ng-click="vm.pdf()" ng-disabled="!vm.report">PDF</button>
+                <button class="btn" type="button" ng-click="vm.mail()" ng-disabled="!vm.report">{{ '주보 담당자 메일' | translate }}</button>
+            </vm-form-control>
+        </vm-form-group>
+    </vm-form-title>
+
+    <div class="row">
+        <div class="col-md-5">
+            <vm-grid vm="vm" control-name="flex" vm-title="{{ '종류별 합계' | translate }}" is-read-only="true" allow-add-new="false" vm-filter="false">
+                <wj-flex-grid-column binding="offeringNm" header="{{ '헌금 종류' | translate }}" width="*"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="rowCnt" header="{{ '건수' | translate }}" width="70" data-type="Number" format="n0" css-class="right" aggregate="Sum"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="totalAmt" header="{{ '금액' | translate }}" width="120" data-type="Number" format="n0" css-class="right" aggregate="Sum"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="prevAmt" header="{{ '전주 금액' | translate }}" width="110" data-type="Number" format="n0" css-class="right" aggregate="Sum"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="diffRate" header="{{ '전주 대비(%)' | translate }}" width="90" data-type="Number" format="n1" css-class="right"></wj-flex-grid-column>
+            </vm-grid>
+        </div>
+        <div class="col-md-7">
+            <vm-form-title title="{{ '미리보기' | translate }}">
+                <div id="bulletinPreview" class="bulletin-preview" ng-if="vm.report" style="border:1px solid #ddd;padding:15px;background:#fff">
+                    <h4 class="center" style="margin:0 0 4px 0"><b>{{vm.report.churchNm}} {{ '주간 헌금 보고' | translate }}</b></h4>
+                    <p class="center text-muted" style="margin:0 0 10px 0">{{vm.report.week.frDt | date:'yyyy년 M월 d일'}} ({{ '제' | translate }}{{vm.report.week.closeWeek}}{{ '주' | translate }})</p>
+                    <table class="table table-condensed" style="margin-bottom:8px">
+                        <tbody>
+                            <tr ng-repeat="t in vm.report.byType">
+                                <th style="width:110px;white-space:nowrap">{{t.offeringNm}}</th>
+                                <td ng-if="vm.report.formTp == 'A'">
+                                    <span ng-repeat="n in t.nameList track by $index">{{n}} </span>
+                                    <span ng-show="t.unsignedTxt">· {{t.unsignedTxt}}</span>
+                                    <span class="text-muted">({{t.rowCnt | number}}{{ '건' | translate }})</span>
+                                </td>
+                                <td ng-if="vm.report.formTp != 'A'">
+                                    {{t.rowCnt | number}}{{ '건' | translate }} · {{t.totalAmt | number}}{{ '원' | translate }}
+                                    <span class="text-muted" ng-show="vm.report.compareYn == '1' && t.diffRate != null">({{t.diffRate > 0 ? '+' : ''}}{{t.diffRate}}%)</span>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th>{{ '주간 헌금 합계' | translate }}</th>
+                                <td><b>{{vm.report.total.totalAmt | number}}{{ '원' | translate }}</b>
+                                    <span ng-show="vm.report.compareYn == '1' && vm.report.total.diffRate != null"> · {{ '전주 대비' | translate }} {{vm.report.total.diffRate > 0 ? '+' : ''}}{{vm.report.total.diffRate}}%</span>
+                                    · {{ '누적' | translate }}({{vm.report.week.closeYear}}) {{vm.report.cumAmt | number}}{{ '원' | translate }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <p class="text-muted" style="margin:0;font-size:11px">{{ '※ 개인별 금액은 표시하지 않습니다. 영수증·문의: 재정부' | translate }} {{vm.report.telNo}}</p>
+                </div>
+                <p class="text-muted" ng-if="!vm.report">{{ '주차를 선택하고 조회하면 주보 미리보기가 표시됩니다.' | translate }}</p>
+            </vm-form-title>
+        </div>
+    </div>
+</div>

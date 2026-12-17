@@ -1,0 +1,78 @@
+<div ng-controller="CmsResultRegController as vm" data-ng-init="vm.vmInit(menu)"><!-- 교회 ERP CMS 출금 결과 → 헌금 자동 생성 (CMS-03, REQ-CMS-F-003/004) -->
+    <vm-form-title title="{{ '조회조건' | translate }}">
+        <vm-form-group>
+            <vm-form-label require-mark>{{ '출금일' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-datepicker ng-model="vm.condData.withdrawDt" type="Date"></vm-datepicker>
+            </vm-form-control>
+            <vm-form-label>{{ '결과 파일' | translate }}</vm-form-label>
+            <vm-form-control>
+                <select class="form-control width-220" ng-model="vm.condData.fileNm" ng-options="f.fileNm as (f.fileNm + ' (' + f.rowCnt + ')') for f in vm.files">
+                    <option value="">{{ '전체' | translate }}</option>
+                </select>
+            </vm-form-control>
+            <vm-form-label>{{ '구분' | translate }}</vm-form-label>
+            <vm-form-control>
+                <span>{{ 'CMS 자동이체' | translate }}</span>
+            </vm-form-control>
+        </vm-form-group>
+        <vm-form-group>
+            <vm-form-label>{{ '처리상태' | translate }}</vm-form-label>
+            <vm-form-control colspan="3">
+                <div class="btn-group">
+                    <button class="btn btn-sm" type="button" ng-class="{'btn-primary': vm.condData.matchSt == ''}" ng-click="vm.setTab('')">{{ '전체' | translate }} ({{vm.kpi.totalCnt | number}})</button>
+                    <button class="btn btn-sm" type="button" ng-class="{'btn-primary': vm.condData.matchSt == '50'}" ng-click="vm.setTab('50')">{{ '생성 완료' | translate }} ({{vm.kpi.createdCnt | number}})</button>
+                    <button class="btn btn-sm" type="button" ng-class="{'btn-primary': vm.condData.matchSt == '20'}" ng-click="vm.setTab('20')">{{ '자동 매칭' | translate }} ({{vm.kpi.matchedCnt | number}})</button>
+                    <button class="btn btn-sm" type="button" ng-class="{'btn-primary': vm.condData.matchSt == '40'}" ng-click="vm.setTab('40')">{{ '미매칭' | translate }} ({{vm.kpi.unmatchedCnt | number}})</button>
+                    <button class="btn btn-sm" type="button" ng-class="{'btn-primary': vm.condData.matchSt == '90'}" ng-click="vm.setTab('90')">{{ '출금 실패' | translate }} ({{vm.kpi.failedCnt | number}})</button>
+                </div>
+            </vm-form-control>
+            <vm-form-label></vm-form-label>
+            <vm-form-control>
+                <button class="btn" type="button" ng-click="vm.autoMatch()">{{ '자동 매칭 실행' | translate }}</button>
+                <button class="btn btn-primary" type="button" ng-click="vm.createOffering()">{{ '헌금 생성' | translate }}</button>
+                <button class="btn" type="button" ng-click="vm.uploadFile()">{{ '결과 파일 업로드' | translate }}</button>
+            </vm-form-control>
+        </vm-form-group>
+    </vm-form-title>
+
+    <div class="row">
+        <div class="col-md-12">
+            <table class="table table-bordered table-condensed m-b-5" style="width:auto">
+                <tbody>
+                    <tr>
+                        <th class="center">{{ '출금 성공' | translate }}</th><td class="right"><b>{{vm.kpi.successCnt | number}}</b>{{ '건' | translate }} / {{vm.kpi.successAmt | number}}{{ '원' | translate }}</td>
+                        <th class="center">{{ '헌금 생성 완료' | translate }}</th><td class="right"><b class="text-success">{{vm.kpi.createdCnt | number}}</b>{{ '건' | translate }}</td>
+                        <th class="center">{{ '미매칭' | translate }}</th><td class="right"><b class="text-danger">{{vm.kpi.unmatchedCnt | number}}</b>{{ '건' | translate }} <span class="text-muted">{{ '교인·종류 확인' | translate }}</span></td>
+                        <th class="center">{{ '출금 실패' | translate }}</th><td class="right"><b class="text-danger">{{vm.kpi.failedCnt | number}}</b>{{ '건' | translate }} <span class="text-muted">{{ '잔액 부족 등' | translate }}</span></td>
+                    </tr>
+                </tbody>
+            </table>
+            <vm-grid vm="vm" control-name="flex" vm-grid-form-id="flexForm" vm-title="{{ '출금 결과 · 미매칭 수동 처리 (교인·헌금종류 지정 후 저장)' | translate }}" is-read-only="false">
+                <wj-flex-grid-column binding="corpCd" visible="false" default-value="{{vmerp.corpCd()}}"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="resultSeq" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="acctNoEnc" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="supportDt" visible="false" data-type="Date"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="supportSeq" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="withdrawDt" header="{{ '출금일' | translate }}" width="100" data-type="Date" css-class="center" vm-required></wj-flex-grid-column>
+                <wj-flex-grid-column binding="fileNm" header="{{ '결과 파일' | translate }}" width="150" vm-maxlength="200"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="acctHolderNm" header="{{ '예금주' | translate }}" width="90" vm-maxlength="100"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="bankCd" header="{{ '은행' | translate }}" width="70" css-class="center" vm-maxlength="10"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="acctNoMask" header="{{ '계좌번호' | translate }}" width="120" vm-maxlength="50"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="withdrawAmt" header="{{ '금액' | translate }}" width="100" data-type="Number" format="n0" css-class="right" aggregate="Sum" vm-required></wj-flex-grid-column>
+                <wj-flex-grid-column binding="resultCd" header="{{ '결과코드' | translate }}" width="70" css-class="center" vm-maxlength="4"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="resultMsg" header="{{ '결과 메시지' | translate }}" width="120" vm-maxlength="200"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="custCd" header="{{ '약정 교인' | translate }}" width="100" vm-popup-popup-name="custSearchPopup" vm-popup-code-model="custCd" vm-popup-name-model="custNm" vm-popup-vm-popup-model="popupOptionCustCd"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="custNm" header="{{ '교인명' | translate }}" width="90" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="offeringCd" header="{{ '약정 헌금종류' | translate }}" width="130" data-map="[{t:'CHM_OFFERING_TP'}]"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="pledgeAmt" header="{{ '약정 금액' | translate }}" width="100" data-type="Number" format="n0" css-class="right" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="matchSt" header="{{ '매칭상태' | translate }}" width="90" data-map="[{t:'SYS_CODE', c:'CHM023'}]" css-class="center" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="matchReasonTxt" header="{{ '매칭 사유' | translate }}" width="180" vm-maxlength="200"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="supportSeqTxt" header="{{ '생성 헌금' | translate }}" width="120" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="updateUserNm" header="{{ '처리자' | translate }}" width="90" vm-readonly="true" vm-is-col-pick="true" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="updateDatetime" header="{{ '처리일시' | translate }}" width="150" data-type="Date" format="{{gettextCatalog.getString('datetime')}}" vm-readonly="true" vm-is-col-pick="true" visible="false"></wj-flex-grid-column>
+            </vm-grid>
+            <p class="text-muted m-t-5">{{ '※ 배치 : 결과 파일 수신 → 약정(CHM_CMS_PLEDGE)·교인 매칭 → FIM_SUPPORT_RECEIVE + CHM_OFFERING 생성. 미매칭 건만 이 화면에서 교인·종류를 지정하고 [저장] 후 [헌금 생성]. 결과 파일 업로드·파싱은 추후 연동(행 수동 추가 가능).' | translate }}</p>
+        </div>
+    </div>
+</div>

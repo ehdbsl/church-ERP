@@ -1,0 +1,94 @@
+<div ng-controller="WeekCloseRegController as vm" data-ng-init="vm.vmInit(menu)"><!-- 교회 ERP 헌금 주차 마감 (DON-05, REQ-DON-F-005/009) -->
+    <vm-form-title title="{{ '마감 주차' | translate }}">
+        <vm-form-group>
+            <vm-form-label require-mark>{{ '연도' | translate }}</vm-form-label>
+            <vm-form-control>
+                <select class="form-control width-100" ng-model="vm.condData.closeYear" ng-options="y for y in vm.years" ng-change="vm.queryWeeks(false)"></select>
+            </vm-form-control>
+            <vm-form-label require-mark>{{ '주차' | translate }}</vm-form-label>
+            <vm-form-control colspan="2">
+                <select class="form-control width-300" ng-model="vm.condData.closeWeek" ng-options="w.closeWeek as w.weekNm for w in vm.weeks" ng-change="vm.query()"></select>
+            </vm-form-control>
+            <vm-form-label>{{ '마감상태' | translate }}</vm-form-label>
+            <vm-form-control>
+                <span class="label" ng-class="vm.header.closeYn == '1' ? 'label-danger' : 'label-default'">{{ vm.header.closeYn == '1' ? '마감' : '미마감' }}</span>
+                <span ng-show="vm.header.closeYn == '1'" class="m-l-5">{{vm.header.closeUserNm}} {{vm.header.closeDatetime | date:'yyyy-MM-dd HH:mm'}}</span>
+            </vm-form-control>
+        </vm-form-group>
+        <vm-form-group>
+            <vm-form-label>{{ '확인자(재정부장)' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-popup vm="vm" popup-name="empSearchPopup" code-model="vm.header.confirmEmpNo" name-model="vm.header.confirmEmpNm"></vm-popup>
+            </vm-form-control>
+            <vm-form-label>{{ '비고' | translate }}</vm-form-label>
+            <vm-form-control colspan="2">
+                <input type="text" class="form-control" ng-model="vm.header.remarkTxt" maxlength="500">
+            </vm-form-control>
+            <vm-form-label></vm-form-label>
+            <vm-form-control>
+                <button class="btn" type="button" ng-click="vm.verify()" ng-disabled="vm.header.closeYn == '1'">{{ '대사 검증' | translate }}</button>
+                <button class="btn btn-primary" type="button" ng-click="vm.close()" ng-disabled="vm.header.closeYn == '1'">{{ '마감 실행' | translate }}</button>
+                <button class="btn" type="button" ng-click="vm.reopen()" ng-disabled="vm.header.closeYn != '1'">{{ '마감 해제' | translate }}</button>
+                <button class="btn" type="button" ng-click="vm.openBulletin()">{{ '주보 집계표 출력' | translate }}</button>
+            </vm-form-control>
+        </vm-form-group>
+    </vm-form-title>
+
+    <div class="row">
+        <div class="col-md-8">
+            <vm-grid vm="vm" control-name="flex" vm-grid-form-id="flexForm" vm-title="{{ '종류별 대사' | translate }}" is-read-only="false" allow-add-new="false" vm-filter="false">
+                <wj-flex-grid-column binding="offeringCd" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="savedYn" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="offeringNm" header="{{ '헌금종류' | translate }}" width="130" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="rowCnt" header="{{ '건수' | translate }}" width="70" data-type="Number" format="n0" css-class="right" aggregate="Sum" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="inputAmt" header="{{ '입력 합계' | translate }}" width="120" data-type="Number" format="n0" css-class="right" aggregate="Sum" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="actualAmt" header="{{ '실물·입금 합계' | translate }}" width="120" data-type="Number" format="n0" css-class="right" aggregate="Sum"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="diffAmt" header="{{ '차액' | translate }}" width="110" data-type="Number" format="n0" css-class="right" aggregate="Sum" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="acctCd" header="{{ '계정' | translate }}" width="80" css-class="center" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="acctNm" header="{{ '계정과목' | translate }}" width="130" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="stateTxt" header="{{ '상태' | translate }}" width="60" css-class="center" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="slipNo" header="{{ '전표' | translate }}" width="110" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="remarkTxt" header="{{ '비고' | translate }}" width="160" vm-maxlength="500"></wj-flex-grid-column>
+            </vm-grid>
+        </div>
+        <div class="col-md-4">
+            <vm-form-title title="{{ '마감 체크리스트' | translate }}">
+                <table class="table table-condensed m-b-5">
+                    <tbody>
+                        <tr>
+                            <td width="30" class="center"><b ng-class="vm.checklist.inputDoneYn == '1' ? 'text-success' : 'text-danger'">{{ vm.checklist.inputDoneYn == '1' ? '✔' : '✖' }}</b></td>
+                            <td>{{ '모든 봉투 묶음 입력 완료' | translate }} <span class="text-muted">({{vm.checklist.rowCnt | number}}건{{vm.checklist.batchTxt ? ', ' + vm.checklist.batchTxt : ''}})</span></td>
+                        </tr>
+                        <tr>
+                            <td class="center"><b ng-class="vm.checklist.unmatchedOkYn == '1' ? 'text-success' : 'text-danger'">{{ vm.checklist.unmatchedOkYn == '1' ? '✔' : '✖' }}</b></td>
+                            <td>{{ '미매칭 교인' | translate }} {{vm.checklist.unmatchedCnt | number}}{{ '건' | translate }}</td>
+                        </tr>
+                        <tr>
+                            <td class="center"><b ng-class="vm.checklist.verifiedYn == '1' && vm.checklist.diffOkYn == '1' ? 'text-success' : 'text-danger'">{{ vm.checklist.verifiedYn == '1' && vm.checklist.diffOkYn == '1' ? '✔' : (vm.checklist.verifiedYn == '1' ? '⚠' : '✖') }}</b></td>
+                            <td>{{ '종류별 실물 대사 일치' | translate }} <span class="text-muted" ng-show="vm.checklist.verifiedYn != '1'">({{ '미검증' | translate }})</span><span class="text-danger" ng-show="vm.checklist.verifiedYn == '1' && vm.checklist.diffOkYn != '1'">({{ '차액' | translate }} {{vm.checklist.diffAmt | number}})</span></td>
+                        </tr>
+                        <tr>
+                            <td class="center"><b ng-class="vm.checklist.cmsOkYn == '1' ? 'text-success' : 'text-danger'">{{ vm.checklist.cmsOkYn == '1' ? '✔' : '✖' }}</b></td>
+                            <td>{{ 'CMS·가상계좌 입금분 반영' | translate }} <span class="text-muted" ng-show="vm.checklist.cmsPendingCnt > 0">({{ '미처리' | translate }} {{vm.checklist.cmsPendingCnt | number}}{{ '건' | translate }})</span></td>
+                        </tr>
+                        <tr>
+                            <td class="center"><b ng-class="vm.header.confirmEmpNo ? 'text-success' : 'text-warning'">{{ vm.header.confirmEmpNo ? '✔' : '－' }}</b></td>
+                            <td>{{ '재정부장 확인' | translate }} <span class="text-muted">{{vm.header.confirmEmpNm}}</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </vm-form-title>
+            <vm-form-title title="{{ '마감 처리' | translate }}">
+                <table class="table table-condensed m-b-5">
+                    <tbody>
+                        <tr><th width="90">{{ '주차 기간' | translate }}</th><td>{{vm.header.frDt | date:'yyyy-MM-dd'}} ~ {{vm.header.toDt | date:'yyyy-MM-dd'}}</td></tr>
+                        <tr><th>{{ '마감자' | translate }}</th><td>{{vm.header.closeUserNm || '-'}}</td></tr>
+                        <tr><th>{{ '확인자' | translate }}</th><td>{{vm.header.confirmEmpNm || '-'}}</td></tr>
+                        <tr><th>{{ '마감 후' | translate }}</th><td class="text-muted">{{ '마감 이후 헌금 수정은 권한자만 (마감 해제 필요)' | translate }}</td></tr>
+                        <tr><th>{{ '전표' | translate }}</th><td class="text-muted">{{ vm.header.slipNo || '마감 시 종류별 일괄 전표 생성 (추후 연결)' }}</td></tr>
+                    </tbody>
+                </table>
+            </vm-form-title>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.vmerp.business.chm.offering_mgm.week_close_reg.WeekCloseRegMapper">
+
+	<select id="selectWeekCloseListByYear" resultType="erpmap">
+	/* WeekCloseRegMapper.xml | selectWeekCloseListByYear */
+    SELECT W.CLOSE_YEAR, W.CLOSE_WEEK, W.CLOSE_YN
+      FROM CHM_WEEK_CLOSE W
+     WHERE W.CORP_CD = #{corpCd}
+       AND W.CLOSE_YEAR = #{closeYear}
+	</select>
+
+	<select id="selectWeekClose" resultType="erpmap">
+	/* WeekCloseRegMapper.xml | selectWeekClose */
+    SELECT W.CORP_CD
+         , W.CLOSE_YEAR
+         , W.CLOSE_WEEK
+         , W.FR_DT
+         , W.TO_DT
+         , W.CLOSE_YN
+         , W.CLOSE_USER_ID
+         , COALESCE((SELECT U.USER_NM FROM SYS_USER U WHERE U.CORP_CD = W.CORP_CD AND U.USER_ID = W.CLOSE_USER_ID), W.CLOSE_USER_ID) AS CLOSE_USER_NM
+         , W.CLOSE_DATETIME
+         , W.CONFIRM_EMP_NO
+         , (SELECT M.EMP_NM FROM CMM_EMP M WHERE M.CORP_CD = W.CORP_CD AND M.EMP_NO = W.CONFIRM_EMP_NO) AS CONFIRM_EMP_NM
+         , W.SLIP_NO
+         , W.REMARK_TXT
+      FROM CHM_WEEK_CLOSE W
+     WHERE W.CORP_CD = #{corpCd}
+       AND W.CLOSE_YEAR = #{closeYear}
+       AND W.CLOSE_WEEK = #{closeWeek}
+	</select>
+
+	<select id="selectWeekCloseDtl" resultType="erpmap">
+	/* WeekCloseRegMapper.xml | selectWeekCloseDtl */
+    SELECT D.CORP_CD
+         , D.CLOSE_YEAR
+         , D.CLOSE_WEEK
+         , D.OFFERING_CD
+         , T.OFFERING_NM
+         , D.ROW_CNT
+         , D.INPUT_AMT
+         , D.ACTUAL_AMT
+         , D.DIFF_AMT
+         , D.ACCT_CD
+         , (SELECT FA.ACCT_NM FROM FIM_ACCT FA WHERE FA.CORP_CD = D.CORP_CD AND FA.ACCT_CD = D.ACCT_CD) AS ACCT_NM
+         , D.SLIP_NO
+         , D.SLIP_SEQ
+         , D.REMARK_TXT
+      FROM CHM_WEEK_CLOSE_DTL D
+           LEFT OUTER JOIN CHM_OFFERING_TP T
+                   ON D.CORP_CD = T.CORP_CD
+                  AND D.OFFERING_CD = T.OFFERING_CD
+     WHERE D.CORP_CD = #{corpCd}
+       AND D.CLOSE_YEAR = #{closeYear}
+       AND D.CLOSE_WEEK = #{closeWeek}
+     ORDER BY T.SORT_SEQ, D.OFFERING_CD
+	</select>
+
+	<!-- 주차 헌금 종류별 집계 (CHM_OFFERING.CLOSE_YEAR/CLOSE_WEEK 기준) -->
+	<select id="selectOfferingAggregate" resultType="erpmap">
+	/* WeekCloseRegMapper.xml | selectOfferingAggregate */
+    SELECT O.OFFERING_CD
+         , T.OFFERING_NM
+         , T.ACCT_CD
+         , (SELECT FA.ACCT_NM FROM FIM_ACCT FA WHERE FA.CORP_CD = T.CORP_CD AND FA.ACCT_CD = T.ACCT_CD) AS ACCT_NM
+         , COUNT(*) AS ROW_CNT
+         , COALESCE(SUM(A.SUPPORT_AMT), 0) AS INPUT_AMT
+      FROM FIM_SUPPORT_RECEIVE A
+           INNER JOIN CHM_OFFERING O
+                   ON A.CORP_CD = O.CORP_CD AND A.SUPPORT_DT = O.SUPPORT_DT AND A.SUPPORT_SEQ = O.SUPPORT_SEQ
+           LEFT OUTER JOIN CHM_OFFERING_TP T
+                   ON O.CORP_CD = T.CORP_CD AND O.OFFERING_CD = T.OFFERING_CD
+     WHERE A.CORP_CD = #{corpCd}
+       AND A.SUPPORT_TP = '1'
+       AND O.CLOSE_YEAR = #{closeYear}
+       AND O.CLOSE_WEEK = #{closeWeek}
+     GROUP BY O.OFFERING_CD, T.OFFERING_NM, T.ACCT_CD, T.CORP_CD, T.SORT_SEQ
+     ORDER BY T.SORT_SEQ, O.OFFERING_CD
+	</select>
+
+	<!-- 체크리스트 : 건수, 묶음, 미매칭(교인 없고 무기명 아님), CMS 미처리(출금 성공했으나 헌금 미생성) -->
+	<select id="selectChecklist" resultType="erpmap">
+	/* WeekCloseRegMapper.xml | selectChecklist */
+    SELECT COUNT(*) AS ROW_CNT
+         , COUNT(DISTINCT O.BATCH_NO) AS BATCH_CNT
+         , MIN(O.BATCH_NO) || CASE WHEN COUNT(DISTINCT O.BATCH_NO) > 1 THEN '~' || MAX(O.BATCH_NO) ELSE '' END AS BATCH_TXT
+         , SUM(CASE WHEN A.CUST_CD_SPONSOR IS NULL AND COALESCE(O.UNSIGNED_YN, '0') = '0' THEN 1 ELSE 0 END) AS UNMATCHED_CNT
+         , (SELECT COUNT(*) FROM CHM_CMS_RESULT R
+             WHERE R.CORP_CD = #{corpCd}
+               AND R.RESULT_CD = '0000'
+               AND R.MATCH_ST IN ('10','20','30','40')
+               AND R.WITHDRAW_DT BETWEEN TRUNC(#{frDt}) AND TRUNC(#{toDt})) AS CMS_PENDING_CNT
+      FROM FIM_SUPPORT_RECEIVE A
+           INNER JOIN CHM_OFFERING O
+                   ON A.CORP_CD = O.CORP_CD AND A.SUPPORT_DT = O.SUPPORT_DT AND A.SUPPORT_SEQ = O.SUPPORT_SEQ
+     WHERE A.CORP_CD = #{corpCd}
+       AND A.SUPPORT_TP = '1'
+       AND O.CLOSE_YEAR = #{closeYear}
+       AND O.CLOSE_WEEK = #{closeWeek}
+	</select>
+
+	<insert id="insertWeekClose">
+	/* WeekCloseRegMapper.xml | insertWeekClose */
+    INSERT INTO CHM_WEEK_CLOSE (
+           CORP_CD, CLOSE_YEAR, CLOSE_WEEK, FR_DT, TO_DT, CLOSE_YN, CONFIRM_EMP_NO, REMARK_TXT
+         , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME
+    ) VALUES (
+           #{corpCd}, #{closeYear}, #{closeWeek}, TRUNC(#{frDt}), TRUNC(#{toDt}), '0', #{confirmEmpNo}, #{remarkTxt}
+         , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP
+    )
+	</insert>
+
+	<update id="mergeWeekCloseDtl">
+	/* WeekCloseRegMapper.xml | mergeWeekCloseDtl */
+    MERGE INTO CHM_WEEK_CLOSE_DTL D
+    USING (SELECT #{corpCd} AS CORP_CD, #{closeYear} AS CLOSE_YEAR, #{closeWeek} AS CLOSE_WEEK, #{offeringCd} AS OFFERING_CD FROM DUAL) S
+       ON (D.CORP_CD = S.CORP_CD AND D.CLOSE_YEAR = S.CLOSE_YEAR AND D.CLOSE_WEEK = S.CLOSE_WEEK AND D.OFFERING_CD = S.OFFERING_CD)
+     WHEN MATCHED THEN
+          UPDATE SET D.ROW_CNT         = #{rowCnt}
+                   , D.INPUT_AMT       = #{inputAmt}
+                   , D.ACTUAL_AMT      = #{actualAmt}
+                   , D.DIFF_AMT        = #{diffAmt}
+                   , D.ACCT_CD         = #{acctCd}
+                   , D.REMARK_TXT      = #{remarkTxt}
+                   , D.UPDATE_USER_ID  = #{updateUserId}
+                   , D.UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHEN NOT MATCHED THEN
+          INSERT (CORP_CD, CLOSE_YEAR, CLOSE_WEEK, OFFERING_CD, ROW_CNT, INPUT_AMT, ACTUAL_AMT, DIFF_AMT, ACCT_CD, REMARK_TXT
+                , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME)
+          VALUES (#{corpCd}, #{closeYear}, #{closeWeek}, #{offeringCd}, #{rowCnt}, #{inputAmt}, #{actualAmt}, #{diffAmt}, #{acctCd}, #{remarkTxt}
+                , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP)
+	</update>
+
+	<update id="updateWeekCloseConfirm">
+	/* WeekCloseRegMapper.xml | updateWeekCloseConfirm */
+    UPDATE CHM_WEEK_CLOSE
+       SET CONFIRM_EMP_NO  = COALESCE(#{confirmEmpNo}, CONFIRM_EMP_NO)
+         , REMARK_TXT      = COALESCE(#{remarkTxt}, REMARK_TXT)
+         , UPDATE_USER_ID  = #{updateUserId}
+         , UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHERE CORP_CD = #{corpCd}
+       AND CLOSE_YEAR = #{closeYear}
+       AND CLOSE_WEEK = #{closeWeek}
+	</update>
+
+	<!-- 마감(closeYn '1') / 해제('0') -->
+	<update id="updateWeekCloseYn">
+	/* WeekCloseRegMapper.xml | updateWeekCloseYn */
+    UPDATE CHM_WEEK_CLOSE
+       SET CLOSE_YN        = #{closeYn}
+         , CLOSE_USER_ID   = #{closeUserId}
+         , CLOSE_DATETIME  = CASE WHEN #{closeYn} = '1' THEN CURRENT_TIMESTAMP ELSE NULL END
+         , UPDATE_USER_ID  = #{updateUserId}
+         , UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHERE CORP_CD = #{corpCd}
+       AND CLOSE_YEAR = #{closeYear}
+       AND CLOSE_WEEK = #{closeWeek}
+	</update>
+</mapper>

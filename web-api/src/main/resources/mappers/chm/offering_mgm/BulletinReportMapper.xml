@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.vmerp.business.chm.offering_mgm.bulletin_report.BulletinReportMapper">
+
+	<!-- 주차 종류별 합계 : 주보 집계 대상(BULLETIN_YN='1') 종류만 -->
+	<select id="selectWeekByType" resultType="erpmap">
+	/* BulletinReportMapper.xml | selectWeekByType */
+    SELECT T.OFFERING_CD
+         , T.OFFERING_NM
+         , T.OFFERING_GRP
+         , COUNT(A.SUPPORT_SEQ) AS ROW_CNT
+         , COALESCE(SUM(A.SUPPORT_AMT), 0) AS TOTAL_AMT
+      FROM CHM_OFFERING_TP T
+           LEFT OUTER JOIN (CHM_OFFERING O INNER JOIN FIM_SUPPORT_RECEIVE A
+                   ON A.CORP_CD = O.CORP_CD AND A.SUPPORT_DT = O.SUPPORT_DT AND A.SUPPORT_SEQ = O.SUPPORT_SEQ AND A.SUPPORT_TP = '1')
+                   ON T.CORP_CD = O.CORP_CD
+                  AND T.OFFERING_CD = O.OFFERING_CD
+                  AND O.CLOSE_YEAR = #{closeYear}
+                  AND O.CLOSE_WEEK = #{closeWeek}
+     WHERE T.CORP_CD = #{corpCd}
+       AND T.USE_YN = '1'
+       AND COALESCE(T.BULLETIN_YN, '1') = '1'
+     GROUP BY T.OFFERING_CD, T.OFFERING_NM, T.OFFERING_GRP, T.SORT_SEQ
+    HAVING COUNT(A.SUPPORT_SEQ) > 0
+     ORDER BY T.SORT_SEQ, T.OFFERING_CD
+	</select>
+
+	<!-- 주차 종류별 명단 : 성명 마스킹(김○혜), 무기명은 UNSIGNED_YN 으로 건수 합산. 정렬 : 종류 → 가나다 -->
+	<select id="selectWeekNameList" resultType="erpmap">
+	/* BulletinReportMapper.xml | selectWeekNameList */
+    SELECT O.OFFERING_CD
+         , COALESCE(O.UNSIGNED_YN, '0') AS UNSIGNED_YN
+         , CASE WHEN #{maskYn} = '1' AND A.SPONSOR_NM IS NOT NULL AND LENGTH(A.SPONSOR_NM) <![CDATA[ >= ]]> 2
+                THEN SUBSTR(A.SPONSOR_NM, 1, 1) || '○' || SUBSTR(A.SPONSOR_NM, 3)
+                ELSE A.SPONSOR_NM
+           END AS DISP_NM
+         , A.SPONSOR_NM
+         , O.MEMO_TXT
+      FROM FIM_SUPPORT_RECEIVE A
+           INNER JOIN CHM_OFFERING O
+                   ON A.CORP_CD = O.CORP_CD AND A.SUPPORT_DT = O.SUPPORT_DT AND A.SUPPORT_SEQ = O.SUPPORT_SEQ
+           INNER JOIN CHM_OFFERING_TP T
+                   ON O.CORP_CD = T.CORP_CD AND O.OFFERING_CD = T.OFFERING_CD
+     WHERE A.CORP_CD = #{corpCd}
+       AND A.SUPPORT_TP = '1'
+       AND O.CLOSE_YEAR = #{closeYear}
+       AND O.CLOSE_WEEK = #{closeWeek}
+       AND COALESCE(T.BULLETIN_YN, '1') = '1'
+     ORDER BY T.SORT_SEQ, O.OFFERING_CD, COALESCE(O.UNSIGNED_YN, '0'), A.SPONSOR_NM, A.SUPPORT_SEQ
+	</select>
+
+	<!-- 연초 ~ 해당 주차 누적 -->
+	<select id="selectYearCum" resultType="erpmap">
+	/* BulletinReportMapper.xml | selectYearCum */
+    SELECT COALESCE(SUM(A.SUPPORT_AMT), 0) AS CUM_AMT
+      FROM FIM_SUPPORT_RECEIVE A
+           INNER JOIN CHM_OFFERING O
+                   ON A.CORP_CD = O.CORP_CD AND A.SUPPORT_DT = O.SUPPORT_DT AND A.SUPPORT_SEQ = O.SUPPORT_SEQ
+           INNER JOIN CHM_OFFERING_TP T
+                   ON O.CORP_CD = T.CORP_CD AND O.OFFERING_CD = T.OFFERING_CD
+     WHERE A.CORP_CD = #{corpCd}
+       AND A.SUPPORT_TP = '1'
+       AND O.CLOSE_YEAR = #{closeYear}
+       AND O.CLOSE_WEEK <![CDATA[ <= ]]> #{closeWeek}
+       AND COALESCE(T.BULLETIN_YN, '1') = '1'
+	</select>
+
+	<select id="selectCorpProfile" resultType="erpmap">
+	/* BulletinReportMapper.xml | selectCorpProfile */
+    SELECT P.CHURCH_NM, P.TEL_NO, P.ORG_REG_NO
+      FROM CHM_CORP_PROFILE P
+     WHERE P.CORP_CD = #{corpCd}
+	</select>
+</mapper>

@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.vmerp.business.chm.offering_mgm.pledge_search.PledgeSearchMapper">
+
+	<!-- 작정 대비 납입 : 납입 누계 = 같은 연도·교인·헌금종류의 FIM_SUPPORT_RECEIVE ∘ CHM_OFFERING SUM
+	     familySumYn '1' → FAMILY_ID(세대주 교인코드) 단위로 작정·납입 합산 -->
+	<select id="selectPledgeProgressList" resultType="erpmap">
+	/* PledgeSearchMapper.xml | selectPledgeProgressList */
+    SELECT X.PLEDGE_YEAR
+         , X.CUST_CD
+         , B.CUST_NM
+         , E.PARISH_CD
+         , (SELECT P.PARISH_NM FROM CHM_PARISH P WHERE P.CORP_CD = E.CORP_CD AND P.PARISH_CD = E.PARISH_CD) AS PARISH_NM
+         , X.OFFERING_CD
+         , (SELECT T.OFFERING_NM FROM CHM_OFFERING_TP T WHERE T.CORP_CD = #{corpCd} AND T.OFFERING_CD = X.OFFERING_CD) AS OFFERING_NM
+         , X.PLEDGE_DT
+         , X.PLEDGE_AMT
+         , X.PAID_AMT
+         , X.LAST_PAID_DT
+         , X.PAY_METHOD_TP
+         , X.FAMILY_CNT
+         , X.REMARK_TXT
+      FROM (
+            SELECT G.PLEDGE_YEAR
+                 , G.CUST_CD
+                 , G.OFFERING_CD
+                 , MIN(G.PLEDGE_DT) AS PLEDGE_DT
+                 , SUM(G.PLEDGE_AMT) AS PLEDGE_AMT
+                 , SUM(G.PAID_AMT) AS PAID_AMT
+                 , MAX(G.LAST_PAID_DT) AS LAST_PAID_DT
+                 , MAX(G.PAY_METHOD_TP) AS PAY_METHOD_TP
+                 , COUNT(*) AS FAMILY_CNT
+                 , MAX(G.REMARK_TXT) AS REMARK_TXT
+              FROM (
+                    SELECT PL.PLEDGE_YEAR
+                    <choose>
+                      <when test="familySumYn != null and familySumYn == '1'">
+                         , COALESCE(ME.FAMILY_ID, PL.CUST_CD) AS CUST_CD
+                      </when>
+                      <otherwise>
+                         , PL.CUST_CD
+                      </otherwise>
+                    </choose>
+                         , PL.OFFERING_CD
+                         , PL.PLEDGE_DT
+                         , PL.PLEDGE_AMT
+                         , PL.PAY_METHOD_TP
+                         , PL.REMARK_TXT
+                         , (SELECT COALESCE(SUM(A.SUPPORT_AMT), 0)
+                              FROM FIM_SUPPORT_RECEIVE A
+                                   INNER JOIN CHM_OFFERING O
+                                           ON A.CORP_CD = O.CORP_CD AND A.SUPPORT_DT = O.SUPPORT_DT AND A.SUPPORT_SEQ = O.SUPPORT_SEQ
+                             WHERE A.CORP_CD = PL.CORP_CD
+                               AND A.SUPPORT_TP = '1'
+                               AND A.CUST_CD_SPONSOR = PL.CUST_CD
+                               AND O.OFFERING_CD = PL.OFFERING_CD
+                               AND TO_CHAR(A.SUPPORT_DT, 'YYYY') = PL.PLEDGE_YEAR) AS PAID_AMT
+                         , (SELECT MAX(A.SUPPORT_DT)
+                              FROM FIM_SUPPORT_RECEIVE A
+                                   INNER JOIN CHM_OFFERING O
+                                           ON A.CORP_CD = O.CORP_CD AND A.SUPPORT_DT = O.SUPPORT_DT AND A.SUPPORT_SEQ = O.SUPPORT_SEQ
+                             WHERE A.CORP_CD = PL.CORP_CD
+                               AND A.SUPPORT_TP = '1'
+                               AND A.CUST_CD_SPONSOR = PL.CUST_CD
+                               AND O.OFFERING_CD = PL.OFFERING_CD
+                               AND TO_CHAR(A.SUPPORT_DT, 'YYYY') = PL.PLEDGE_YEAR) AS LAST_PAID_DT
+                      FROM CHM_PLEDGE PL
+                           LEFT OUTER JOIN CHM_MEMBER_EXT ME
+                                   ON PL.CORP_CD = ME.CORP_CD AND PL.CUST_CD = ME.CUST_CD
+                     WHERE PL.CORP_CD = #{corpCd}
+                       AND PL.PLEDGE_YEAR = #{pledgeYear}
+                    <if test="offeringCd != null and offeringCd != ''">
+                       AND PL.OFFERING_CD = #{offeringCd}
+                    </if>
+                    <if test="parishCd != null and parishCd != ''">
+                       AND ME.PARISH_CD = #{parishCd}
+                    </if>
+                   ) G
+             GROUP BY G.PLEDGE_YEAR, G.CUST_CD, G.OFFERING_CD
+           ) X
+           LEFT OUTER JOIN CMM_CUST B
+                   ON B.CORP_CD = #{corpCd} AND B.CUST_CD = X.CUST_CD
+           LEFT OUTER JOIN CHM_MEMBER_EXT E
+                   ON E.CORP_CD = #{corpCd} AND E.CUST_CD = X.CUST_CD
+     ORDER BY X.OFFERING_CD, B.CUST_NM, X.CUST_CD
+	</select>
+
+	<select id="selectPledgeList" resultType="erpmap">
+	/* PledgeSearchMapper.xml | selectPledgeList */
+    SELECT PL.CORP_CD
+         , PL.PLEDGE_YEAR
+         , PL.CUST_CD
+         , B.CUST_NM
+         , PL.OFFERING_CD
+         , PL.PLEDGE_DT
+         , PL.PLEDGE_AMT
+         , PL.PAY_METHOD_TP
+         , COALESCE(PL.FAMILY_SUM_YN, '0') AS FAMILY_SUM_YN
+         , PL.REMARK_TXT
+         , COALESCE((SELECT USER_NM FROM SYS_USER C WHERE C.USER_ID = PL.INSERT_USER_ID AND C.CORP_CD = PL.CORP_CD), PL.INSERT_USER_ID) AS INSERT_USER_NM
+         , PL.INSERT_DATETIME
+      FROM CHM_PLEDGE PL
+           LEFT OUTER JOIN CMM_CUST B
+                   ON PL.CORP_CD = B.CORP_CD AND PL.CUST_CD = B.CUST_CD
+     WHERE PL.CORP_CD = #{corpCd}
+       AND PL.PLEDGE_YEAR = #{pledgeYear}
+    <if test="offeringCd != null and offeringCd != ''">
+       AND PL.OFFERING_CD = #{offeringCd}
+    </if>
+     ORDER BY PL.OFFERING_CD, PL.PLEDGE_DT, PL.CUST_CD
+	</select>
+
+	<select id="selectPledgeCheck" resultType="erpmap">
+	/* PledgeSearchMapper.xml | selectPledgeCheck */
+    SELECT PL.CUST_CD
+      FROM CHM_PLEDGE PL
+     WHERE PL.CORP_CD = #{corpCd}
+       AND PL.PLEDGE_YEAR = #{pledgeYear}
+       AND PL.CUST_CD = #{custCd}
+       AND PL.OFFERING_CD = #{offeringCd}
+	</select>
+
+	<select id="selectMemberCount" resultType="_int">
+	/* PledgeSearchMapper.xml | selectMemberCount */
+    SELECT COUNT(*)
+      FROM CMM_CUST B
+     WHERE B.CORP_CD = #{corpCd}
+       AND B.CUST_CD = #{custCd}
+       AND B.CUST_DIV = '41'
+	</select>
+
+	<insert id="insertPledge">
+	/* PledgeSearchMapper.xml | insertPledge */
+    INSERT INTO CHM_PLEDGE (
+           CORP_CD, PLEDGE_YEAR, CUST_CD, OFFERING_CD, PLEDGE_DT, PLEDGE_AMT, PAY_METHOD_TP, FAMILY_SUM_YN, REMARK_TXT
+         , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME
+    ) VALUES (
+           #{corpCd}, #{pledgeYear}, #{custCd}, #{offeringCd}, TRUNC(#{pledgeDt}), #{pledgeAmt}, #{payMethodTp}, #{familySumYn}, #{remarkTxt}
+         , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP
+    )
+	</insert>
+
+	<update id="updatePledge">
+	/* PledgeSearchMapper.xml | updatePledge */
+    UPDATE CHM_PLEDGE
+       SET PLEDGE_DT       = TRUNC(#{pledgeDt})
+         , PLEDGE_AMT      = #{pledgeAmt}
+         , PAY_METHOD_TP   = #{payMethodTp}
+         , FAMILY_SUM_YN   = #{familySumYn}
+         , REMARK_TXT      = #{remarkTxt}
+         , UPDATE_USER_ID  = #{updateUserId}
+         , UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHERE CORP_CD = #{corpCd}
+       AND PLEDGE_YEAR = #{pledgeYear}
+       AND CUST_CD = #{custCd}
+       AND OFFERING_CD = #{offeringCd}
+	</update>
+
+	<delete id="deletePledge">
+	/* PledgeSearchMapper.xml | deletePledge */
+    DELETE FROM CHM_PLEDGE
+     WHERE CORP_CD = #{corpCd}
+       AND PLEDGE_YEAR = #{pledgeYear}
+       AND CUST_CD = #{custCd}
+       AND OFFERING_CD = #{offeringCd}
+	</delete>
+</mapper>

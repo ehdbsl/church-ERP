@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.vmerp.business.chm.offering_mgm.offering_tp_reg.OfferingTpRegMapper">
+
+	<select id="selectOfferingTpList" resultType="erpmap">
+	/* OfferingTpRegMapper.xml | selectOfferingTpList */
+    SELECT T.CORP_CD
+         , T.OFFERING_CD          /* 헌금코드 */
+         , T.OFFERING_NM          /* 헌금 종류 */
+         , T.OFFERING_GRP         /* 대분류 CHM007 */
+         , T.ACCT_CD              /* 계정과목 */
+         , (SELECT FA.ACCT_NM FROM FIM_ACCT FA WHERE FA.CORP_CD = T.CORP_CD AND FA.ACCT_CD = T.ACCT_CD) AS ACCT_NM
+         , T.BGT_CD               /* 예산과목 */
+         , T.SUPPORT_KD
+         , COALESCE(T.RECEIPT_YN, '1')  AS RECEIPT_YN
+         , COALESCE(T.BULLETIN_YN, '1') AS BULLETIN_YN
+         , T.DEPOSIT_METHOD_TP    /* 기본 수단 SFI041 */
+         , T.SORT_SEQ
+         , T.USE_YN
+         , T.REMARK_TXT
+         , (SELECT COUNT(*) FROM CHM_OFFERING O WHERE O.CORP_CD = T.CORP_CD AND O.OFFERING_CD = T.OFFERING_CD) AS USE_CNT
+         , COALESCE((SELECT USER_NM FROM SYS_USER C WHERE C.USER_ID = T.INSERT_USER_ID AND C.CORP_CD = T.CORP_CD), T.INSERT_USER_ID) AS INSERT_USER_NM
+         , T.INSERT_DATETIME
+         , COALESCE((SELECT USER_NM FROM SYS_USER C WHERE C.USER_ID = T.UPDATE_USER_ID AND C.CORP_CD = T.CORP_CD), T.UPDATE_USER_ID) AS UPDATE_USER_NM
+         , T.UPDATE_DATETIME
+      FROM CHM_OFFERING_TP T
+     WHERE T.CORP_CD = #{corpCd}
+    <if test="useYn != null and useYn != ''">
+       AND T.USE_YN = #{useYn}
+    </if>
+    <if test="offeringGrp != null and offeringGrp != ''">
+       AND T.OFFERING_GRP = #{offeringGrp}
+    </if>
+     ORDER BY T.SORT_SEQ, T.OFFERING_CD
+	</select>
+
+	<select id="selectOfferingTpCheck" resultType="erpmap">
+	/* OfferingTpRegMapper.xml | selectOfferingTpCheck */
+    SELECT T.OFFERING_CD
+      FROM CHM_OFFERING_TP T
+     WHERE T.CORP_CD = #{corpCd}
+       AND T.OFFERING_CD = #{offeringCd}
+	</select>
+
+	<select id="selectOfferingUseCount" resultType="_int">
+	/* OfferingTpRegMapper.xml | selectOfferingUseCount */
+    SELECT COUNT(*)
+      FROM CHM_OFFERING O
+     WHERE O.CORP_CD = #{corpCd}
+       AND O.OFFERING_CD = #{offeringCd}
+	</select>
+
+	<insert id="insertOfferingTp">
+	/* OfferingTpRegMapper.xml | insertOfferingTp */
+    INSERT INTO CHM_OFFERING_TP (
+           CORP_CD, OFFERING_CD, OFFERING_NM, OFFERING_GRP, ACCT_CD, BGT_CD, SUPPORT_KD
+         , RECEIPT_YN, BULLETIN_YN, DEPOSIT_METHOD_TP, SORT_SEQ, USE_YN, REMARK_TXT
+         , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME
+    ) VALUES (
+           #{corpCd}, #{offeringCd}, #{offeringNm}, #{offeringGrp}, #{acctCd}, #{bgtCd}, #{supportKd}
+         , #{receiptYn}, #{bulletinYn}, #{depositMethodTp}, #{sortSeq}, #{useYn}, #{remarkTxt}
+         , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP
+    )
+	</insert>
+
+	<update id="updateOfferingTp">
+	/* OfferingTpRegMapper.xml | updateOfferingTp */
+    UPDATE CHM_OFFERING_TP
+       SET OFFERING_NM       = #{offeringNm}
+         , OFFERING_GRP      = #{offeringGrp}
+         , ACCT_CD           = #{acctCd}
+         , BGT_CD            = #{bgtCd}
+         , SUPPORT_KD        = #{supportKd}
+         , RECEIPT_YN        = #{receiptYn}
+         , BULLETIN_YN       = #{bulletinYn}
+         , DEPOSIT_METHOD_TP = #{depositMethodTp}
+         , SORT_SEQ          = #{sortSeq}
+         , USE_YN            = #{useYn}
+         , REMARK_TXT        = #{remarkTxt}
+         , UPDATE_USER_ID    = #{updateUserId}
+         , UPDATE_DATETIME   = CURRENT_TIMESTAMP
+     WHERE CORP_CD = #{corpCd}
+       AND OFFERING_CD = #{offeringCd}
+	</update>
+
+	<delete id="deleteOfferingTp">
+	/* OfferingTpRegMapper.xml | deleteOfferingTp */
+    DELETE FROM CHM_OFFERING_TP
+     WHERE CORP_CD = #{corpCd}
+       AND OFFERING_CD = #{offeringCd}
+	</delete>
+
+	<!-- 표준 코드 세팅 : 템플릿 회사 행을 현재 회사로 복사 (이미 있는 코드는 건너뜀) -->
+	<insert id="insertStandardOfferingTp">
+	/* OfferingTpRegMapper.xml | insertStandardOfferingTp */
+    INSERT INTO CHM_OFFERING_TP (
+           CORP_CD, OFFERING_CD, OFFERING_NM, OFFERING_GRP, ACCT_CD, BGT_CD, SUPPORT_KD
+         , RECEIPT_YN, BULLETIN_YN, DEPOSIT_METHOD_TP, SORT_SEQ, USE_YN, REMARK_TXT
+         , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME
+    )
+    SELECT #{corpCd}, S.OFFERING_CD, S.OFFERING_NM, S.OFFERING_GRP, S.ACCT_CD, S.BGT_CD, S.SUPPORT_KD
+         , S.RECEIPT_YN, S.BULLETIN_YN, S.DEPOSIT_METHOD_TP, S.SORT_SEQ, S.USE_YN, S.REMARK_TXT
+         , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP
+      FROM CHM_OFFERING_TP S
+     WHERE S.CORP_CD = #{tplCorpCd}
+       AND NOT EXISTS (SELECT 1 FROM CHM_OFFERING_TP T
+                        WHERE T.CORP_CD = #{corpCd}
+                          AND T.OFFERING_CD = S.OFFERING_CD)
+	</insert>
+</mapper>
