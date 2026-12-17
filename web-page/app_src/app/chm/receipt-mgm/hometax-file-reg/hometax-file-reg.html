@@ -1,0 +1,80 @@
+<div ng-controller="HometaxFileRegController as vm" data-ng-init="vm.vmInit(menu)"><!-- 교회 ERP 홈택스 연말정산 간소화 제출 파일 (RCT-04, REQ-RCT-F-004/005) -->
+    <vm-form-title title="{{ '조회조건' | translate }}">
+        <vm-form-group>
+            <vm-form-label require-mark>{{ '귀속연도' | translate }}</vm-form-label>
+            <vm-form-control>
+                <select class="form-control width-100" ng-model="vm.condData.receiptYear" ng-options="y for y in vm.years"></select>
+            </vm-form-control>
+            <vm-form-label>{{ '교구' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-combo option-first="all" table-id="CHM_PARISH" ng-model="vm.condData.parishCd"></vm-combo>
+            </vm-form-control>
+            <vm-form-label>{{ '가족 합산' | translate }}</vm-form-label>
+            <vm-form-control>
+                <span>{{ '세대주 기준 합산' | translate }}</span>
+            </vm-form-control>
+        </vm-form-group>
+        <vm-form-group>
+            <vm-form-label>{{ '파일 형식' | translate }}</vm-form-label>
+            <vm-form-control>
+                <span>{{ '홈택스 기부금 명세 (고정길이)' | translate }}</span>
+            </vm-form-control>
+            <vm-form-label>{{ '기부단체 유형' | translate }}</vm-form-label>
+            <vm-form-control>
+                <span>41 {{ '종교단체' | translate }}</span>
+            </vm-form-control>
+            <vm-form-label></vm-form-label>
+            <vm-form-control>
+                <button class="btn btn-primary" type="button" ng-click="vm.generate()">{{ '제출 파일 생성' | translate }}</button>
+                <button class="btn" type="button" ng-click="vm.download()" ng-disabled="!vm.generated">{{ '다운로드' | translate }}</button>
+                <button class="btn" type="button" ng-click="vm.queryHistory()">{{ '제출 이력' | translate }}</button>
+            </vm-form-control>
+        </vm-form-group>
+    </vm-form-title>
+
+    <div class="row">
+        <div class="col-md-12">
+            <table class="table table-bordered table-condensed m-b-5" style="width:auto">
+                <tbody>
+                    <tr>
+                        <th class="center">{{ '대상 교인' | translate }}</th><td class="right"><b>{{vm.kpi.targetCnt | number}}</b>{{ '명' | translate }}</td>
+                        <th class="center">{{ '헌금 합계' | translate }}</th><td class="right"><b>{{vm.kpi.totalAmt | number}}</b>{{ '원' | translate }}</td>
+                        <th class="center">{{ '주민번호 미확인' | translate }}</th><td class="right"><b class="text-danger">{{vm.kpi.noRrnCnt | number}}</b>{{ '명' | translate }} <span class="text-muted">({{ '제출 제외' | translate }})</span></td>
+                        <th class="center">{{ '검증 오류' | translate }}</th><td class="right"><b class="text-danger">{{vm.kpi.errCnt | number}}</b>{{ '건' | translate }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-md-8">
+            <vm-grid vm="vm" control-name="flex" vm-title="{{ '제출 대상' | translate }}" is-read-only="true" allow-add-new="false">
+                <wj-flex-grid-column binding="custCd" header="{{ '교인번호' | translate }}" width="100" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="custNm" header="{{ '성명' | translate }}" width="100"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="bizregNoMask" header="{{ '주민번호' | translate }}" width="120" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="donationTp" header="{{ '기부유형' | translate }}" width="70" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="familyNmTxt" header="{{ '합산 가족' | translate }}" width="150"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="totalAmt" header="{{ '연간 헌금' | translate }}" width="120" data-type="Number" format="n0" css-class="right" aggregate="Sum"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="validTxt" header="{{ '검증' | translate }}" width="50" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="errTxt" header="{{ '오류 내용' | translate }}" width="150"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="receiptNo" header="{{ '영수증 번호' | translate }}" width="110" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="issueSt" header="{{ '영수증 상태' | translate }}" width="90" data-map="[{t:'SYS_CODE', c:'CHM022'}]" css-class="center"></wj-flex-grid-column>
+            </vm-grid>
+        </div>
+        <div class="col-md-4">
+            <vm-grid vm="vm" control-name="flexHist" vm-title="{{ '제출 이력' | translate }}" is-read-only="true" allow-add-new="false" vm-filter="false">
+                <wj-flex-grid-column binding="submitSeq" header="{{ '차수' | translate }}" width="50" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="receiptYear" header="{{ '귀속' | translate }}" width="55" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="fileNm" header="{{ '파일' | translate }}" width="150"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="insertDatetime" header="{{ '생성일시' | translate }}" width="130" data-type="Date" format="{{gettextCatalog.getString('datetime')}}"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="rowCnt" header="{{ '건수' | translate }}" width="60" data-type="Number" format="n0" css-class="right"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="totalAmt" header="{{ '총액' | translate }}" width="110" data-type="Number" format="n0" css-class="right"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="errCnt" header="{{ '제외' | translate }}" width="50" data-type="Number" format="n0" css-class="right"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="insertUserNm" header="{{ '생성자' | translate }}" width="80"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="submitStNm" header="{{ '상태' | translate }}" width="80" css-class="center"></wj-flex-grid-column>
+            </vm-grid>
+            <button class="btn btn-sm m-t-5" type="button" ng-click="vm.complete()">{{ '선택 이력 제출 완료 처리' | translate }}</button>
+        </div>
+    </div>
+    <p class="text-muted m-t-5">{{ '※ 주민번호는 파일 생성 시에만 복호화(DEC_AES)하며 서버 로그에 기록합니다. 검증 오류 건은 제외 후 생성. 레이아웃은 국세청 서식 확정 전 임시.' | translate }}</p>
+</div>

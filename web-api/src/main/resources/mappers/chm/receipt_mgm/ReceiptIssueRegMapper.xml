@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.vmerp.business.chm.receipt_mgm.receipt_issue_reg.ReceiptIssueRegMapper">
+
+	<!-- 발급 대상 : 세대주(FAMILY_ID = 세대주 교인코드, 없으면 본인) 기준 연간 헌금 합산.
+	     영수증 대상 종류(RECEIPT_YN='1')·후원금(SUPPORT_TP='1')·기명 헌금만. CHM_RECEIPT 상태 LEFT JOIN -->
+	<select id="selectReceiptTargetList" resultType="erpmap">
+	/* ReceiptIssueRegMapper.xml | selectReceiptTargetList */
+    WITH SUMMED AS (
+        SELECT COALESCE(E.FAMILY_ID, A.CUST_CD_SPONSOR) AS CUST_CD
+             , SUM(A.SUPPORT_AMT) AS TOTAL_AMT
+             , COUNT(*) AS ROW_CNT
+          FROM FIM_SUPPORT_RECEIVE A
+               INNER JOIN CHM_OFFERING O
+                       ON A.CORP_CD = O.CORP_CD AND A.SUPPORT_DT = O.SUPPORT_DT AND A.SUPPORT_SEQ = O.SUPPORT_SEQ
+               INNER JOIN CHM_OFFERING_TP T
+                       ON O.CORP_CD = T.CORP_CD AND O.OFFERING_CD = T.OFFERING_CD
+               LEFT OUTER JOIN CHM_MEMBER_EXT E
+                       ON A.CORP_CD = E.CORP_CD AND A.CUST_CD_SPONSOR = E.CUST_CD
+         WHERE A.CORP_CD = #{corpCd}
+           AND A.SUPPORT_TP = '1'
+           AND A.CUST_CD_SPONSOR IS NOT NULL
+           AND COALESCE(O.UNSIGNED_YN, '0') = '0'
+           AND COALESCE(T.RECEIPT_YN, '1') = '1'
+           AND TO_CHAR(A.SUPPORT_DT, 'YYYY') = #{receiptYear}
+         GROUP BY COALESCE(E.FAMILY_ID, A.CUST_CD_SPONSOR)
+    )
+    SELECT S.CUST_CD
+         , B.CUST_NM
+         , CASE WHEN B.BIZREG_NO IS NULL THEN NULL
+                ELSE SUBSTR(CRYPTO_AES256.DEC_AES(B.BIZREG_NO), 1, 8) || '******' END AS BIZREG_NO_MASK
+         , CASE WHEN B.BIZREG_NO IS NULL THEN '0' ELSE '1' END AS BIZREG_YN
+         , E.PARISH_CD
+         , (SELECT P.PARISH_NM FROM CHM_PARISH P WHERE P.CORP_CD = E.CORP_CD AND P.PARISH_CD = E.PARISH_CD) AS PARISH_NM
+         , (SELECT LISTAGG(F.CUST_CD, ',') WITHIN GROUP (ORDER BY F.CUST_CD)
+              FROM CHM_MEMBER_EXT F
+             WHERE F.CORP_CD = #{corpCd} AND F.FAMILY_ID = S.CUST_CD AND F.CUST_CD <![CDATA[ <> ]]> S.CUST_CD) AS FAMILY_CUST_TXT
+         , (SELECT LISTAGG(FB.CUST_NM, ', ') WITHIN GROUP (ORDER BY FB.CUST_NM)
+              FROM CHM_MEMBER_EXT F
+                   INNER JOIN CMM_CUST FB ON F.CORP_CD = FB.CORP_CD AND F.CUST_CD = FB.CUST_CD
+             WHERE F.CORP_CD = #{corpCd} AND F.FAMILY_ID = S.CUST_CD AND F.CUST_CD <![CDATA[ <> ]]> S.CUST_CD) AS FAMILY_NM_TXT
+         , S.TOTAL_AMT
+         , S.ROW_CNT
+         , R.RECEIPT_NO
+         , COALESCE(R.ISSUE_ST, '10') AS ISSUE_ST
+         , COALESCE(R.RECV_TP, CASE WHEN B.HO_MOBIL_NO IS NOT NULL THEN '10'
+                                    WHEN B.HO_EMAIL_ID IS NOT NULL THEN '20'
+                                    ELSE '30' END) AS RECV_TP
+         , B.HO_MOBIL_NO
+         , B.HO_EMAIL_ID
+         , R.ISSUE_DT
+         , R.SEND_DT
+         , R.SEND_RESULT_TXT
+         , R.FILE_ID
+         , R.REMARK_TXT
+      FROM SUMMED S
+           INNER JOIN CMM_CUST B
+                   ON B.CORP_CD = #{corpCd} AND B.CUST_CD = S.CUST_CD
+           LEFT OUTER JOIN CHM_MEMBER_EXT E
+                   ON E.CORP_CD = #{corpCd} AND E.CUST_CD = S.CUST_CD
+           LEFT OUTER JOIN CHM_RECEIPT R
+                   ON R.CORP_CD = #{corpCd} AND R.RECEIPT_YEAR = #{receiptYear} AND R.CUST_CD = S.CUST_CD
+     WHERE S.TOTAL_AMT <![CDATA[ > ]]> 0
+    <if test="custCd != null and custCd != ''">
+       AND S.CUST_CD = #{custCd}
+    </if>
+    <if test="parishCd != null and parishCd != ''">
+       AND E.PARISH_CD = #{parishCd}
+    </if>
+    <if test="issueSt != null and issueSt != ''">
+       AND COALESCE(R.ISSUE_ST, '10') = #{issueSt}
+    </if>
+     ORDER BY B.CUST_NM, S.CUST_CD
+	</select>
+
+	<!-- 영수증 MERGE : 신규는 연도-000001 채번, 기존은 금액·상태 갱신(번호 유지) -->
+	<insert id="mergeReceipt">
+	<selectKey keyProperty="receiptNo" order="BEFORE" resultType="string">
+    SELECT #{receiptYear} || '-' || LPAD(COALESCE(MAX(TO_NUMBER(SUBSTR(R.RECEIPT_NO, 6))), 0) + 1, 6, '0')
+      FROM CHM_RECEIPT R
+     WHERE R.CORP_CD = #{corpCd}
+       AND R.RECEIPT_YEAR = #{receiptYear}
+       AND R.RECEIPT_NO IS NOT NULL
+	</selectKey>
+	/* ReceiptIssueRegMapper.xml | mergeReceipt */
+    MERGE INTO CHM_RECEIPT R
+    USING (SELECT #{corpCd} AS CORP_CD, #{receiptYear} AS RECEIPT_YEAR, #{custCd} AS CUST_CD FROM DUAL) S
+       ON (R.CORP_CD = S.CORP_CD AND R.RECEIPT_YEAR = S.RECEIPT_YEAR AND R.CUST_CD = S.CUST_CD)
+     WHEN MATCHED THEN
+          UPDATE SET R.RECEIPT_NO      = COALESCE(R.RECEIPT_NO, #{receiptNo})
+                   , R.TOTAL_AMT       = #{totalAmt}
+                   , R.FAMILY_CUST_TXT = #{familyCustTxt}
+                   , R.ISSUE_ST        = #{issueSt}
+                   , R.RECV_TP         = COALESCE(R.RECV_TP, #{recvTp})
+                   , R.ISSUE_DT        = CASE WHEN #{issueSt} = '20' THEN CURRENT_TIMESTAMP ELSE R.ISSUE_DT END
+                   , R.REMARK_TXT      = #{remarkTxt}
+                   , R.UPDATE_USER_ID  = #{updateUserId}
+                   , R.UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHEN NOT MATCHED THEN
+          INSERT (CORP_CD, RECEIPT_YEAR, CUST_CD, RECEIPT_NO, TOTAL_AMT, FAMILY_CUST_TXT, ISSUE_ST, RECV_TP, ISSUE_DT, REMARK_TXT
+                , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME)
+          VALUES (#{corpCd}, #{receiptYear}, #{custCd}, #{receiptNo}, #{totalAmt}, #{familyCustTxt}, #{issueSt}, #{recvTp}
+                , CASE WHEN #{issueSt} = '20' THEN CURRENT_TIMESTAMP ELSE NULL END, #{remarkTxt}
+                , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP)
+	</insert>
+
+	<update id="updateReceiptSent">
+	/* ReceiptIssueRegMapper.xml | updateReceiptSent */
+    UPDATE CHM_RECEIPT
+       SET ISSUE_ST        = '30'
+         , SEND_DT         = CURRENT_TIMESTAMP
+         , SEND_RESULT_TXT = #{sendResultTxt}
+         , UPDATE_USER_ID  = #{updateUserId}
+         , UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHERE CORP_CD = #{corpCd}
+       AND RECEIPT_YEAR = #{receiptYear}
+       AND CUST_CD = #{custCd}
+       AND ISSUE_ST = '20'
+	</update>
+</mapper>

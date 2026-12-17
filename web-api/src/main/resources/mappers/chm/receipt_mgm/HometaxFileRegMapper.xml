@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.vmerp.business.chm.receipt_mgm.hometax_file_reg.HometaxFileRegMapper">
+
+	<!-- 제출 대상 : RCT-03 과 같은 세대주 합산 + 주민번호 마스킹·자릿수 검증 -->
+	<select id="selectHometaxTargetList" resultType="erpmap">
+	/* HometaxFileRegMapper.xml | selectHometaxTargetList */
+    WITH SUMMED AS (
+        SELECT COALESCE(E.FAMILY_ID, A.CUST_CD_SPONSOR) AS CUST_CD
+             , SUM(A.SUPPORT_AMT) AS TOTAL_AMT
+             , COUNT(*) AS ROW_CNT
+          FROM FIM_SUPPORT_RECEIVE A
+               INNER JOIN CHM_OFFERING O
+                       ON A.CORP_CD = O.CORP_CD AND A.SUPPORT_DT = O.SUPPORT_DT AND A.SUPPORT_SEQ = O.SUPPORT_SEQ
+               INNER JOIN CHM_OFFERING_TP T
+                       ON O.CORP_CD = T.CORP_CD AND O.OFFERING_CD = T.OFFERING_CD
+               LEFT OUTER JOIN CHM_MEMBER_EXT E
+                       ON A.CORP_CD = E.CORP_CD AND A.CUST_CD_SPONSOR = E.CUST_CD
+         WHERE A.CORP_CD = #{corpCd}
+           AND A.SUPPORT_TP = '1'
+           AND A.CUST_CD_SPONSOR IS NOT NULL
+           AND COALESCE(O.UNSIGNED_YN, '0') = '0'
+           AND COALESCE(T.RECEIPT_YN, '1') = '1'
+           AND TO_CHAR(A.SUPPORT_DT, 'YYYY') = #{receiptYear}
+         GROUP BY COALESCE(E.FAMILY_ID, A.CUST_CD_SPONSOR)
+    )
+    SELECT S.CUST_CD
+         , B.CUST_NM
+         , CASE WHEN B.BIZREG_NO IS NULL THEN NULL
+                ELSE SUBSTR(CRYPTO_AES256.DEC_AES(B.BIZREG_NO), 1, 8) || '******' END AS BIZREG_NO_MASK
+         , CASE WHEN B.BIZREG_NO IS NULL THEN '0' ELSE '1' END AS BIZREG_YN
+         , CASE WHEN B.BIZREG_NO IS NULL THEN '0'
+                WHEN LENGTH(REGEXP_REPLACE(CRYPTO_AES256.DEC_AES(B.BIZREG_NO), '[^0-9]', '')) = 13 THEN '1'
+                ELSE '0' END AS BIZREG_LEN_OK_YN
+         , E.PARISH_CD
+         , (SELECT P.PARISH_NM FROM CHM_PARISH P WHERE P.CORP_CD = E.CORP_CD AND P.PARISH_CD = E.PARISH_CD) AS PARISH_NM
+         , (SELECT LISTAGG(FB.CUST_NM, ', ') WITHIN GROUP (ORDER BY FB.CUST_NM)
+              FROM CHM_MEMBER_EXT F
+                   INNER JOIN CMM_CUST FB ON F.CORP_CD = FB.CORP_CD AND F.CUST_CD = FB.CUST_CD
+             WHERE F.CORP_CD = #{corpCd} AND F.FAMILY_ID = S.CUST_CD AND F.CUST_CD <![CDATA[ <> ]]> S.CUST_CD) AS FAMILY_NM_TXT
+         , S.TOTAL_AMT
+         , S.ROW_CNT
+         , R.RECEIPT_NO
+         , COALESCE(R.ISSUE_ST, '10') AS ISSUE_ST
+      FROM SUMMED S
+           INNER JOIN CMM_CUST B
+                   ON B.CORP_CD = #{corpCd} AND B.CUST_CD = S.CUST_CD
+           LEFT OUTER JOIN CHM_MEMBER_EXT E
+                   ON E.CORP_CD = #{corpCd} AND E.CUST_CD = S.CUST_CD
+           LEFT OUTER JOIN CHM_RECEIPT R
+                   ON R.CORP_CD = #{corpCd} AND R.RECEIPT_YEAR = #{receiptYear} AND R.CUST_CD = S.CUST_CD
+     WHERE S.TOTAL_AMT <![CDATA[ > ]]> 0
+    <if test="parishCd != null and parishCd != ''">
+       AND E.PARISH_CD = #{parishCd}
+    </if>
+     ORDER BY B.CUST_NM, S.CUST_CD
+	</select>
+
+	<!-- 주민번호 복호화 : 파일 생성 시에만 호출 (서비스에서 감사 로그) -->
+	<select id="selectBizregDecList" resultType="erpmap">
+	/* HometaxFileRegMapper.xml | selectBizregDecList */
+    SELECT B.CUST_CD
+         , CRYPTO_AES256.DEC_AES(B.BIZREG_NO) AS BIZREG_NO
+      FROM CMM_CUST B
+     WHERE B.CORP_CD = #{corpCd}
+       AND B.CUST_CD IN
+    <foreach collection="custCdList" item="item" open="(" separator="," close=")">
+       #{item}
+    </foreach>
+	</select>
+
+	<select id="selectCorpProfile" resultType="erpmap">
+	/* HometaxFileRegMapper.xml | selectCorpProfile */
+    SELECT P.CHURCH_NM, P.ORG_REG_NO, P.TEL_NO
+      FROM CHM_CORP_PROFILE P
+     WHERE P.CORP_CD = #{corpCd}
+	</select>
+
+	<insert id="insertHometaxFile">
+	<selectKey keyProperty="submitSeq" order="BEFORE" resultType="_int">
+    SELECT COALESCE(MAX(H.SUBMIT_SEQ), 0) + 1
+      FROM CHM_HOMETAX_FILE H
+     WHERE H.CORP_CD = #{corpCd}
+       AND H.RECEIPT_YEAR = #{receiptYear}
+	</selectKey>
+	/* HometaxFileRegMapper.xml | insertHometaxFile */
+    INSERT INTO CHM_HOMETAX_FILE (
+           CORP_CD, RECEIPT_YEAR, SUBMIT_SEQ, FILE_NM, FILE_ID, ROW_CNT, TOTAL_AMT, ERR_CNT, SUBMIT_ST, SUBMIT_DT, REMARK_TXT
+         , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME
+    ) VALUES (
+           #{corpCd}, #{receiptYear}, #{submitSeq}, 'HOMETAX_' || #{receiptYear} || '_' || #{submitSeq} || '.txt', NULL
+         , #{rowCnt}, #{totalAmt}, #{errCnt}, '10', NULL, #{remarkTxt}
+         , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP
+    )
+	</insert>
+
+	<select id="selectHometaxFileList" resultType="erpmap">
+	/* HometaxFileRegMapper.xml | selectHometaxFileList */
+    SELECT H.CORP_CD
+         , H.RECEIPT_YEAR
+         , H.SUBMIT_SEQ
+         , H.FILE_NM
+         , H.FILE_ID
+         , H.ROW_CNT
+         , H.TOTAL_AMT
+         , H.ERR_CNT
+         , H.SUBMIT_ST
+         , CASE H.SUBMIT_ST WHEN '20' THEN '제출 완료' ELSE '생성' END AS SUBMIT_ST_NM
+         , H.SUBMIT_DT
+         , H.REMARK_TXT
+         , COALESCE((SELECT USER_NM FROM SYS_USER C WHERE C.USER_ID = H.INSERT_USER_ID AND C.CORP_CD = H.CORP_CD), H.INSERT_USER_ID) AS INSERT_USER_NM
+         , H.INSERT_DATETIME
+      FROM CHM_HOMETAX_FILE H
+     WHERE H.CORP_CD = #{corpCd}
+    <if test="receiptYear != null and receiptYear != ''">
+       AND H.RECEIPT_YEAR = #{receiptYear}
+    </if>
+     ORDER BY H.RECEIPT_YEAR DESC, H.SUBMIT_SEQ DESC
+	</select>
+
+	<update id="updateHometaxFileSubmit">
+	/* HometaxFileRegMapper.xml | updateHometaxFileSubmit */
+    UPDATE CHM_HOMETAX_FILE
+       SET SUBMIT_ST       = '20'
+         , SUBMIT_DT       = CURRENT_TIMESTAMP
+         , UPDATE_USER_ID  = #{updateUserId}
+         , UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHERE CORP_CD = #{corpCd}
+       AND RECEIPT_YEAR = #{receiptYear}
+       AND SUBMIT_SEQ = #{submitSeq}
+       AND SUBMIT_ST = '10'
+	</update>
+</mapper>
