@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.vmerp.business.chm.parish_mgm.absent_search.AbsentSearchMapper">
+
+	<!-- 집계 → CHM_ABSENT MERGE.
+	     대상 : 재적(새가족·정식·장기결석) 교인, 최근 출석일 = 기준일 이전 마지막 출석(예배 선택 시 해당 예배만),
+	     출석 기록 없으면 교회등록일 기준. 연속 결석 주수 >= 기준 주수인 교인만. 처리상태는 유지 -->
+	<update id="mergeAbsent">
+	/* AbsentSearchMapper.xml | mergeAbsent */
+    MERGE INTO CHM_ABSENT T
+    USING (SELECT X.CORP_CD, X.CUST_CD, X.PARISH_CD, X.PASTOR_EMP_NO, X.LAST_ATTEND_DT
+                , TRUNC((#{baseDt} - COALESCE(X.LAST_ATTEND_DT, X.ENTRY_DT)) / 7) AS ABSENT_WEEKS
+             FROM (SELECT E.CORP_CD, E.CUST_CD, E.PARISH_CD, E.PASTOR_EMP_NO, E.ENTRY_DT
+                        , (SELECT MAX(A.ATTEND_DT) FROM CHM_ATTEND A
+                            WHERE A.CORP_CD = E.CORP_CD AND A.CUST_CD = E.CUST_CD AND A.ATTEND_YN = '1'
+                              AND A.ATTEND_DT <![CDATA[ <= ]]> #{baseDt}
+    <if test="worshipCd != null and worshipCd != ''">
+                              AND A.WORSHIP_CD = #{worshipCd}
+    </if>
+                          ) AS LAST_ATTEND_DT
+                     FROM CHM_MEMBER_EXT E
+                    WHERE E.CORP_CD = #{corpCd}
+                      AND E.MEMBER_ST IN ('10','20','25')) X
+            WHERE COALESCE(X.LAST_ATTEND_DT, X.ENTRY_DT) IS NOT NULL
+              AND TRUNC((#{baseDt} - COALESCE(X.LAST_ATTEND_DT, X.ENTRY_DT)) / 7) <![CDATA[ >= ]]> #{absentWeeks}) S
+       ON (T.CORP_CD = S.CORP_CD AND T.BASE_DT = #{baseDt} AND T.CUST_CD = S.CUST_CD)
+     WHEN MATCHED THEN
+          UPDATE SET T.ABSENT_WEEKS    = S.ABSENT_WEEKS
+                   , T.LAST_ATTEND_DT  = S.LAST_ATTEND_DT
+                   , T.PARISH_CD       = S.PARISH_CD
+                   , T.PASTOR_EMP_NO   = S.PASTOR_EMP_NO
+                   , T.UPDATE_USER_ID  = #{updateUserId}
+                   , T.UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHEN NOT MATCHED THEN
+          INSERT (CORP_CD, BASE_DT, CUST_CD, ABSENT_WEEKS, LAST_ATTEND_DT, PARISH_CD, PASTOR_EMP_NO, PROC_ST
+                , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME)
+          VALUES (S.CORP_CD, #{baseDt}, S.CUST_CD, S.ABSENT_WEEKS, S.LAST_ATTEND_DT, S.PARISH_CD, S.PASTOR_EMP_NO, '10'
+                , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP)
+	</update>
+
+	<!-- 같은 기준일의 미처리 행 중 다시 집계하면 기준 주수에 못 미치는(출석 재개) 행 삭제 -->
+	<delete id="deleteAbsentResumed">
+	/* AbsentSearchMapper.xml | deleteAbsentResumed */
+    DELETE FROM CHM_ABSENT T
+     WHERE T.CORP_CD = #{corpCd}
+       AND T.BASE_DT = #{baseDt}
+       AND T.PROC_ST = '10'
+       AND T.VISIT_SEQ IS NULL
+       AND EXISTS (SELECT 1 FROM CHM_ATTEND A
+                    WHERE A.CORP_CD = T.CORP_CD AND A.CUST_CD = T.CUST_CD AND A.ATTEND_YN = '1'
+                      AND A.ATTEND_DT <![CDATA[ <= ]]> #{baseDt}
+                      AND A.ATTEND_DT <![CDATA[ > ]]> #{baseDt} - (#{absentWeeks} * 7)
+    <if test="worshipCd != null and worshipCd != ''">
+                      AND A.WORSHIP_CD = #{worshipCd}
+    </if>
+                  )
+	</delete>
+
+	<select id="selectAbsentList" resultType="erpmap">
+	/* AbsentSearchMapper.xml | selectAbsentList */
+    SELECT T.CORP_CD
+         , T.BASE_DT
+         , T.CUST_CD
+         , B.CUST_NM
+         , T.PARISH_CD
+         /* 교구/구역 : 루트부터 소속 노드까지 경로 */
+         , (SELECT SUBSTR(SYS_CONNECT_BY_PATH(P.PARISH_NM, '/'), 2) FROM CHM_PARISH P
+             WHERE P.CORP_CD = T.CORP_CD AND P.PARISH_CD = T.PARISH_CD
+             START WITH P.CORP_CD = T.CORP_CD AND P.PR_PARISH_CD IS NULL
+           CONNECT BY PRIOR P.PARISH_CD = P.PR_PARISH_CD AND P.CORP_CD = T.CORP_CD) AS PARISH_PATH_NM
+         , E.POSITION_CD
+         , (SELECT C.COMCD_NM FROM SYS_CODE C WHERE C.CLASS_CD = 'CHM002' AND C.COMCD_CD = E.POSITION_CD) AS POSITION_NM
+         , T.ABSENT_WEEKS
+         , T.LAST_ATTEND_DT
+         , B.HO_MOBIL_NO
+         , T.PASTOR_EMP_NO
+         , (SELECT M.EMP_NM FROM CMM_EMP M WHERE M.CORP_CD = T.CORP_CD AND M.EMP_NO = T.PASTOR_EMP_NO) AS PASTOR_EMP_NM
+         , COALESCE(T.PROC_ST, '10') AS PROC_ST
+         , T.ACTION_TXT
+         , T.REMARK_TXT
+         , T.VISIT_SEQ
+         , E.MEMBER_ST
+         , COALESCE(E.RECV_AGREE_YN, '1') AS RECV_AGREE_YN
+         , '0' AS CHK
+      FROM CHM_ABSENT T
+           INNER JOIN CMM_CUST B
+                   ON T.CORP_CD = B.CORP_CD
+                  AND T.CUST_CD = B.CUST_CD
+           LEFT OUTER JOIN CHM_MEMBER_EXT E
+                   ON T.CORP_CD = E.CORP_CD
+                  AND T.CUST_CD = E.CUST_CD
+     WHERE T.CORP_CD = #{corpCd}
+       AND T.BASE_DT = #{baseDt}
+    <if test="absentWeeks != null and absentWeeks > 0">
+       AND T.ABSENT_WEEKS <![CDATA[ >= ]]> #{absentWeeks}
+    </if>
+    <if test="parishCd != null and parishCd != ''">
+       AND T.PARISH_CD IN (SELECT X.PARISH_CD FROM CHM_PARISH X
+                            START WITH X.CORP_CD = #{corpCd} AND X.PARISH_CD = #{parishCd}
+                          CONNECT BY PRIOR X.PARISH_CD = X.PR_PARISH_CD AND X.CORP_CD = #{corpCd})
+    </if>
+    <if test="procSt != null and procSt != ''">
+       AND COALESCE(T.PROC_ST, '10') = #{procSt}
+    </if>
+     ORDER BY T.PARISH_CD, T.ABSENT_WEEKS DESC, B.CUST_NM
+	</select>
+
+	<select id="selectAbsent" resultType="erpmap">
+	/* AbsentSearchMapper.xml | selectAbsent */
+    SELECT T.CORP_CD, T.BASE_DT, T.CUST_CD, T.ABSENT_WEEKS, T.LAST_ATTEND_DT, T.PARISH_CD, T.PASTOR_EMP_NO, T.PROC_ST, T.VISIT_SEQ
+      FROM CHM_ABSENT T
+     WHERE T.CORP_CD = #{corpCd}
+       AND T.BASE_DT = #{baseDt}
+       AND T.CUST_CD = #{custCd}
+	</select>
+
+	<update id="updateAbsent">
+	/* AbsentSearchMapper.xml | updateAbsent */
+    UPDATE CHM_ABSENT
+       SET PROC_ST         = #{procSt}
+         , ACTION_TXT      = #{actionTxt}
+         , REMARK_TXT      = #{remarkTxt}
+         , UPDATE_USER_ID  = #{updateUserId}
+         , UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHERE CORP_CD = #{corpCd}
+       AND BASE_DT = #{baseDt}
+       AND CUST_CD = #{custCd}
+	</update>
+
+	<!-- 심방일지 신규 (ORG-04 와 같은 테이블) -->
+	<insert id="insertVisit">
+	<selectKey keyProperty="visitSeq" order="BEFORE" resultType="_int">
+    SELECT COALESCE(MAX(V.VISIT_SEQ), 0) + 1
+      FROM CHM_VISIT V
+     WHERE V.CORP_CD = #{corpCd}
+	</selectKey>
+	/* AbsentSearchMapper.xml | insertVisit */
+    INSERT INTO CHM_VISIT (
+           CORP_CD, VISIT_SEQ, VISIT_DT, VISIT_TP, CUST_CD, PASTOR_EMP_NO, COMPANION_TXT, TITLE_TXT, CONTENT_TXT
+         , FOLLOW_TP, FOLLOW_DT, PRIVATE_YN
+         , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME
+    ) VALUES (
+           #{corpCd}, #{visitSeq}, TRUNC(#{visitDt}), #{visitTp}, #{custCd}, #{pastorEmpNo}, #{companionTxt}, #{titleTxt}, #{contentTxt}
+         , #{followTp}, #{followDt}, COALESCE(#{privateYn}, '1')
+         , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP
+    )
+	</insert>
+
+	<update id="updateAbsentVisit">
+	/* AbsentSearchMapper.xml | updateAbsentVisit */
+    UPDATE CHM_ABSENT
+       SET VISIT_SEQ       = #{visitSeq}
+         , PROC_ST         = '30'
+         , ACTION_TXT      = COALESCE(ACTION_TXT, '심방 요청')
+         , UPDATE_USER_ID  = #{updateUserId}
+         , UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHERE CORP_CD = #{corpCd}
+       AND BASE_DT = #{baseDt}
+       AND CUST_CD = #{custCd}
+	</update>
+</mapper>

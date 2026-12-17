@@ -1,0 +1,62 @@
+<div ng-controller="AbsentSearchController as vm" data-ng-init="vm.vmInit(menu)"><!-- 교회 ERP 장기 결석자 자동 추출 (ORG-03, REQ-ORG-F-003) : 추출(집계) + 조회 + 처리 편집 그리드 -->
+    <vm-form-title title="{{ '조회조건' | translate }}">
+        <vm-form-group>
+            <vm-form-label require-mark>{{ '기준일' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-datepicker ng-model="vm.condData.baseDt" type="Date"></vm-datepicker>
+            </vm-form-control>
+            <vm-form-label require-mark>{{ '결석 기준' | translate }}</vm-form-label>
+            <vm-form-control>
+                <select class="form-control" ng-model="vm.condData.absentWeeks" ng-options="o.cd as o.nm for o in vm.weeksList"></select>
+            </vm-form-control>
+            <vm-form-label>{{ '예배' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-combo option-first="all" table-id="SYS_CODE" code="CHM006" ng-model="vm.condData.worshipCd"></vm-combo>
+            </vm-form-control>
+        </vm-form-group>
+        <vm-form-group>
+            <vm-form-label>{{ '교구' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-combo option-first="all" table-id="CHM_PARISH" ng-model="vm.condData.parishCd"></vm-combo>
+            </vm-form-control>
+            <vm-form-label>{{ '처리상태' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-combo option-first="all" table-id="SYS_CODE" code="CHM015" ng-model="vm.condData.procSt"></vm-combo>
+            </vm-form-control>
+            <vm-form-label></vm-form-label>
+            <vm-form-control>
+                <span class="text-muted">{{ '배치 집계는 준비중 : [추출 실행]으로 기준일 기준 수동 집계. 결석 기준 주수는 교회별 환경설정 예정' | translate }}</span>
+            </vm-form-control>
+        </vm-form-group>
+    </vm-form-title>
+
+    <div class="row">
+        <div class="col-md-12">
+            <div class="btn-group pull-right m-b-5">
+                <button class="btn" type="button" ng-click="vm.extract()">{{ '추출 실행 (집계)' | translate }}</button>
+                <button class="btn btn-primary" type="button" ng-click="vm.createVisit()">{{ '심방 요청 생성' | translate }}</button>
+                <button class="btn" type="button" ng-click="vm.sendMsg()">{{ '알림톡 발송' | translate }}</button>
+            </div>
+            <vm-grid vm="vm" control-name="flex" vm-grid-form-id="flexForm" vm-title="{{ '장기 결석자' | translate }}" is-read-only="false" allow-add-new="false">
+                <wj-flex-grid-column binding="chk" header="{{ '선택' | translate }}" width="50" data-type="Boolean" input-type="Checkbox" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="corpCd" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="baseDt" visible="false" data-type="Date"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="parishCd" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="pastorEmpNo" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="recvAgreeYn" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="parishPathNm" header="{{ '교구/구역' | translate }}" width="150" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="custCd" header="{{ '교인번호' | translate }}" width="100" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="custNm" header="{{ '성명' | translate }}" width="90" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="positionNm" header="{{ '직분' | translate }}" width="80" css-class="center" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="absentWeeks" header="{{ '연속 결석(주)' | translate }}" width="90" data-type="Number" format="n0" css-class="right" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="lastAttendDt" header="{{ '최근 출석일' | translate }}" width="96" data-type="Date" css-class="center" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="hoMobilNo" header="{{ '연락처' | translate }}" width="120" vm-mask="tel" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="pastorEmpNm" header="{{ '담당 교역자' | translate }}" width="100" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="procSt" header="{{ '처리상태' | translate }}" width="90" data-map="[{t:'SYS_CODE', c:'CHM015'}]" css-class="center" vm-required></wj-flex-grid-column>
+                <wj-flex-grid-column binding="actionTxt" header="{{ '조치' | translate }}" width="160" vm-maxlength="200"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="remarkTxt" header="{{ '비고' | translate }}" width="200" vm-maxlength="500"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="visitSeq" header="{{ '심방일지' | translate }}" width="70" css-class="center" vm-readonly="true"></wj-flex-grid-column>
+            </vm-grid>
+        </div>
+    </div>
+</div>

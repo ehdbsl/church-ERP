@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.vmerp.business.chm.parish_mgm.visit_reg.VisitRegMapper">
+
+	<sql id="visitColumns">
+    SELECT V.CORP_CD
+         , V.VISIT_SEQ
+         , V.VISIT_DT
+         , V.VISIT_TP                                 /* CHM013 */
+         , V.CUST_CD
+         , B.CUST_NM
+         , E.PARISH_CD
+         , COALESCE((SELECT SUBSTR(SYS_CONNECT_BY_PATH(P.PARISH_NM, '/'), 2) FROM CHM_PARISH P
+                      WHERE P.CORP_CD = E.CORP_CD AND P.PARISH_CD = E.PARISH_CD
+                      START WITH P.CORP_CD = E.CORP_CD AND P.PR_PARISH_CD IS NULL
+                    CONNECT BY PRIOR P.PARISH_CD = P.PR_PARISH_CD AND P.CORP_CD = E.CORP_CD)
+                  , CASE WHEN E.MEMBER_ST = '10' THEN '새가족' END) AS PARISH_PATH_NM
+         , V.PASTOR_EMP_NO
+         , (SELECT M.EMP_NM FROM CMM_EMP M WHERE M.CORP_CD = V.CORP_CD AND M.EMP_NO = V.PASTOR_EMP_NO) AS PASTOR_EMP_NM
+         , V.COMPANION_TXT
+         , V.TITLE_TXT
+         , V.CONTENT_TXT
+         , V.FOLLOW_TP                                /* CHM014 */
+         , V.FOLLOW_DT
+         , COALESCE(V.PRIVATE_YN, '1') AS PRIVATE_YN
+         , B.HO_MOBIL_NO
+         , COALESCE((SELECT USER_NM FROM SYS_USER C WHERE C.USER_ID = V.INSERT_USER_ID AND C.CORP_CD = V.CORP_CD),V.INSERT_USER_ID) AS INSERT_USER_NM
+         , V.INSERT_DATETIME
+         , COALESCE((SELECT USER_NM FROM SYS_USER C WHERE C.USER_ID = V.UPDATE_USER_ID AND C.CORP_CD = V.CORP_CD),V.UPDATE_USER_ID) AS UPDATE_USER_NM
+         , V.UPDATE_DATETIME
+      FROM CHM_VISIT V
+           INNER JOIN CMM_CUST B
+                   ON V.CORP_CD = B.CORP_CD
+                  AND V.CUST_CD = B.CUST_CD
+           LEFT OUTER JOIN CHM_MEMBER_EXT E
+                   ON V.CORP_CD = E.CORP_CD
+                  AND V.CUST_CD = E.CUST_CD
+	</sql>
+
+	<select id="selectVisitList" resultType="erpmap">
+	/* VisitRegMapper.xml | selectVisitList */
+    <include refid="visitColumns"/>
+     WHERE V.CORP_CD = #{corpCd}
+    <if test="visitDtFr != null and visitDtFr != ''">
+       AND V.VISIT_DT <![CDATA[ >= ]]> #{visitDtFr}
+    </if>
+    <if test="visitDtTo != null and visitDtTo != ''">
+       AND V.VISIT_DT <![CDATA[ <= ]]> #{visitDtTo}
+    </if>
+    <if test="visitTp != null and visitTp != ''">
+       AND V.VISIT_TP = #{visitTp}
+    </if>
+    <if test="pastorEmpNo != null and pastorEmpNo != ''">
+       AND V.PASTOR_EMP_NO = #{pastorEmpNo}
+    </if>
+    <if test="custCd != null and custCd != ''">
+       AND V.CUST_CD = #{custCd}
+    </if>
+    <if test="followTp != null and followTp != ''">
+       AND V.FOLLOW_TP = #{followTp}
+    </if>
+     ORDER BY V.VISIT_DT DESC, V.VISIT_SEQ DESC
+	</select>
+
+	<select id="selectVisit" resultType="erpmap">
+	/* VisitRegMapper.xml | selectVisit */
+    <include refid="visitColumns"/>
+     WHERE V.CORP_CD = #{corpCd}
+       AND V.VISIT_SEQ = #{visitSeq}
+	</select>
+
+	<insert id="insertVisit">
+	<selectKey keyProperty="visitSeq" order="BEFORE" resultType="_int">
+    SELECT COALESCE(MAX(V.VISIT_SEQ), 0) + 1
+      FROM CHM_VISIT V
+     WHERE V.CORP_CD = #{corpCd}
+	</selectKey>
+	/* VisitRegMapper.xml | insertVisit */
+    INSERT INTO CHM_VISIT (
+           CORP_CD, VISIT_SEQ, VISIT_DT, VISIT_TP, CUST_CD, PASTOR_EMP_NO, COMPANION_TXT, TITLE_TXT, CONTENT_TXT
+         , FOLLOW_TP, FOLLOW_DT, PRIVATE_YN
+         , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME
+    ) VALUES (
+           #{corpCd}, #{visitSeq}, #{visitDt}, #{visitTp}, #{custCd}, #{pastorEmpNo}, #{companionTxt}, #{titleTxt}, #{contentTxt}
+         , #{followTp}, #{followDt}, COALESCE(#{privateYn}, '1')
+         , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP
+    )
+	</insert>
+
+	<update id="updateVisit">
+	/* VisitRegMapper.xml | updateVisit */
+    UPDATE CHM_VISIT
+       SET VISIT_DT        = #{visitDt}
+         , VISIT_TP        = #{visitTp}
+         , CUST_CD         = #{custCd}
+         , PASTOR_EMP_NO   = #{pastorEmpNo}
+         , COMPANION_TXT   = #{companionTxt}
+         , TITLE_TXT       = #{titleTxt}
+         , CONTENT_TXT     = #{contentTxt}
+         , FOLLOW_TP       = #{followTp}
+         , FOLLOW_DT       = #{followDt}
+         , PRIVATE_YN      = COALESCE(#{privateYn}, '1')
+         , UPDATE_USER_ID  = #{updateUserId}
+         , UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHERE CORP_CD = #{corpCd}
+       AND VISIT_SEQ = #{visitSeq}
+	</update>
+
+	<delete id="deleteVisit">
+	/* VisitRegMapper.xml | deleteVisit */
+    DELETE FROM CHM_VISIT
+     WHERE CORP_CD = #{corpCd}
+       AND VISIT_SEQ = #{visitSeq}
+	</delete>
+
+	<!-- 장기결석 연결 해제 -->
+	<update id="updateAbsentUnlink">
+	/* VisitRegMapper.xml | updateAbsentUnlink */
+    UPDATE CHM_ABSENT
+       SET VISIT_SEQ       = NULL
+         , UPDATE_USER_ID  = #{updateUserId}
+         , UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHERE CORP_CD = #{corpCd}
+       AND VISIT_SEQ = #{visitSeq}
+	</update>
+</mapper>

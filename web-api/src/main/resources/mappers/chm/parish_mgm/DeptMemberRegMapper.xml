@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.vmerp.business.chm.parish_mgm.dept_member_reg.DeptMemberRegMapper">
+
+	<!-- 기준연도 재적 조건 : FR_DT <= 연말 AND (TO_DT IS NULL OR TO_DT >= 연초) -->
+	<sql id="activeYearCond">
+       AND DM.FR_DT <![CDATA[ <= ]]> TO_DATE(#{yearTo}, 'YYYYMMDD')
+       AND (DM.TO_DT IS NULL OR DM.TO_DT <![CDATA[ >= ]]> TO_DATE(#{yearFr}, 'YYYYMMDD'))
+	</sql>
+
+	<!-- 부서 트리 평면 목록 : vm-tree 가 PR_CHM_DEPT_CD 로 계층을 만든다. MEMBER_CNT = 하위 포함 기준연도 재적 -->
+	<select id="selectDeptList" resultType="erpmap">
+	/* DeptMemberRegMapper.xml | selectDeptList */
+    SELECT A.CORP_CD
+         , A.CHM_DEPT_CD
+         , A.CHM_DEPT_NM
+         , A.PR_CHM_DEPT_CD
+         , (SELECT D.CHM_DEPT_NM FROM CHM_DEPT D WHERE D.CORP_CD = A.CORP_CD AND D.CHM_DEPT_CD = A.PR_CHM_DEPT_CD) AS PR_CHM_DEPT_NM
+         , A.LEADER_CUST_CD
+         , (SELECT C.CUST_NM FROM CMM_CUST C WHERE C.CORP_CD = A.CORP_CD AND C.CUST_CD = A.LEADER_CUST_CD) AS LEADER_CUST_NM
+         , A.PASTOR_EMP_NO
+         , (SELECT M.EMP_NM FROM CMM_EMP M WHERE M.CORP_CD = A.CORP_CD AND M.EMP_NO = A.PASTOR_EMP_NO) AS PASTOR_EMP_NM
+         , A.SORT_SEQ
+         , A.USE_YN
+         , A.REMARK_TXT
+         , LEVEL AS LV
+         , (SELECT COUNT(DISTINCT DM.CUST_CD) FROM CHM_DEPT_MEMBER DM
+             WHERE DM.CORP_CD = A.CORP_CD
+               AND DM.CHM_DEPT_CD IN (SELECT X.CHM_DEPT_CD FROM CHM_DEPT X
+                                       START WITH X.CORP_CD = A.CORP_CD AND X.CHM_DEPT_CD = A.CHM_DEPT_CD
+                                     CONNECT BY PRIOR X.CHM_DEPT_CD = X.PR_CHM_DEPT_CD AND X.CORP_CD = A.CORP_CD)
+    <include refid="activeYearCond"/>
+           ) AS MEMBER_CNT
+         , COALESCE((SELECT USER_NM FROM SYS_USER C WHERE C.USER_ID = A.INSERT_USER_ID AND C.CORP_CD = A.CORP_CD),A.INSERT_USER_ID) AS INSERT_USER_NM
+         , A.INSERT_DATETIME
+         , COALESCE((SELECT USER_NM FROM SYS_USER C WHERE C.USER_ID = A.UPDATE_USER_ID AND C.CORP_CD = A.CORP_CD),A.UPDATE_USER_ID) AS UPDATE_USER_NM
+         , A.UPDATE_DATETIME
+      FROM CHM_DEPT A
+     WHERE A.CORP_CD = #{corpCd}
+    <if test="useYn != null and useYn != ''">
+       AND A.USE_YN = #{useYn}
+    </if>
+     START WITH A.PR_CHM_DEPT_CD IS NULL
+   CONNECT BY PRIOR A.CHM_DEPT_CD = A.PR_CHM_DEPT_CD AND A.CORP_CD = #{corpCd}
+     ORDER SIBLINGS BY A.SORT_SEQ, A.CHM_DEPT_CD
+	</select>
+
+	<select id="selectDeptCheck" resultType="map">
+	/* DeptMemberRegMapper.xml | selectDeptCheck */
+    SELECT A.CHM_DEPT_CD
+      FROM CHM_DEPT A
+     WHERE A.CORP_CD = #{corpCd}
+       AND A.CHM_DEPT_CD = #{chmDeptCd}
+	</select>
+
+	<select id="selectChildCount" resultType="int">
+	/* DeptMemberRegMapper.xml | selectChildCount */
+    SELECT COUNT(*)
+      FROM CHM_DEPT A
+     WHERE A.CORP_CD = #{corpCd}
+       AND A.PR_CHM_DEPT_CD = #{chmDeptCd}
+	</select>
+
+	<select id="selectDeptMemberCount" resultType="int">
+	/* DeptMemberRegMapper.xml | selectDeptMemberCount */
+    SELECT COUNT(*)
+      FROM CHM_DEPT_MEMBER DM
+     WHERE DM.CORP_CD = #{corpCd}
+       AND DM.CHM_DEPT_CD = #{chmDeptCd}
+	</select>
+
+	<insert id="insertDept">
+	/* DeptMemberRegMapper.xml | insertDept */
+    INSERT INTO CHM_DEPT (
+           CORP_CD, CHM_DEPT_CD, CHM_DEPT_NM, PR_CHM_DEPT_CD, LEADER_CUST_CD, PASTOR_EMP_NO
+         , SORT_SEQ, USE_YN, REMARK_TXT
+         , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME
+    ) VALUES (
+           #{corpCd}, #{chmDeptCd}, #{chmDeptNm}, #{prChmDeptCd}, #{leaderCustCd}, #{pastorEmpNo}
+         , COALESCE(#{sortSeq}, 0), COALESCE(#{useYn}, '1'), #{remarkTxt}
+         , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP
+    )
+	</insert>
+
+	<update id="updateDept">
+	/* DeptMemberRegMapper.xml | updateDept */
+    UPDATE CHM_DEPT
+       SET CHM_DEPT_NM     = #{chmDeptNm}
+         , PR_CHM_DEPT_CD  = #{prChmDeptCd}
+         , LEADER_CUST_CD  = #{leaderCustCd}
+         , PASTOR_EMP_NO   = #{pastorEmpNo}
+         , SORT_SEQ        = COALESCE(#{sortSeq}, 0)
+         , USE_YN          = COALESCE(#{useYn}, '1')
+         , REMARK_TXT      = #{remarkTxt}
+         , UPDATE_USER_ID  = #{updateUserId}
+         , UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHERE CORP_CD = #{corpCd}
+       AND CHM_DEPT_CD = #{chmDeptCd}
+	</update>
+
+	<delete id="deleteDept">
+	/* DeptMemberRegMapper.xml | deleteDept */
+    DELETE FROM CHM_DEPT
+     WHERE CORP_CD = #{corpCd}
+       AND CHM_DEPT_CD = #{chmDeptCd}
+	</delete>
+
+	<!-- 선택 부서(하위 포함) 소속 교인, 기준연도 재적, 역할 -->
+	<select id="selectDeptMemberList" resultType="erpmap">
+	/* DeptMemberRegMapper.xml | selectDeptMemberList */
+    SELECT DM.CORP_CD
+         , DM.CHM_DEPT_CD
+         , D.CHM_DEPT_NM
+         , DM.CUST_CD
+         , B.CUST_NM
+         , E.POSITION_CD
+         , (SELECT C.COMCD_NM FROM SYS_CODE C WHERE C.CLASS_CD = 'CHM002' AND C.COMCD_CD = E.POSITION_CD) AS POSITION_NM
+         , COALESCE(DM.ROLE_TP, '90') AS ROLE_TP      /* CHM018 */
+         , DM.PART_TXT
+         , DM.FR_DT
+         , DM.FR_DT AS ORG_FR_DT                      /* PK 보존용 */
+         , DM.TO_DT
+         , E.PARISH_CD
+         , (SELECT P.PARISH_NM FROM CHM_PARISH P WHERE P.CORP_CD = E.CORP_CD AND P.PARISH_CD = E.PARISH_CD) AS PARISH_NM
+         , B.HO_MOBIL_NO
+         , DM.REMARK_TXT
+         , COALESCE((SELECT USER_NM FROM SYS_USER C WHERE C.USER_ID = DM.INSERT_USER_ID AND C.CORP_CD = DM.CORP_CD),DM.INSERT_USER_ID) AS INSERT_USER_NM
+         , DM.INSERT_DATETIME
+      FROM CHM_DEPT_MEMBER DM
+           INNER JOIN CHM_DEPT D
+                   ON DM.CORP_CD = D.CORP_CD
+                  AND DM.CHM_DEPT_CD = D.CHM_DEPT_CD
+           INNER JOIN CMM_CUST B
+                   ON DM.CORP_CD = B.CORP_CD
+                  AND DM.CUST_CD = B.CUST_CD
+           LEFT OUTER JOIN CHM_MEMBER_EXT E
+                   ON DM.CORP_CD = E.CORP_CD
+                  AND DM.CUST_CD = E.CUST_CD
+     WHERE DM.CORP_CD = #{corpCd}
+    <include refid="activeYearCond"/>
+    <if test="chmDeptCd != null and chmDeptCd != '' and chmDeptCd != '_root_'">
+       AND DM.CHM_DEPT_CD IN (SELECT X.CHM_DEPT_CD FROM CHM_DEPT X
+                               START WITH X.CORP_CD = #{corpCd} AND X.CHM_DEPT_CD = #{chmDeptCd}
+                             CONNECT BY PRIOR X.CHM_DEPT_CD = X.PR_CHM_DEPT_CD AND X.CORP_CD = #{corpCd})
+    </if>
+    <if test="roleTp != null and roleTp != ''">
+       AND COALESCE(DM.ROLE_TP, '90') = #{roleTp}
+    </if>
+    <if test="custNm != null and custNm != ''">
+       AND B.CUST_NM LIKE '%' || #{custNm} || '%'
+    </if>
+     ORDER BY D.SORT_SEQ, DM.CHM_DEPT_CD, COALESCE(DM.ROLE_TP, '90'), DM.PART_TXT, B.CUST_NM
+	</select>
+
+	<select id="selectDeptMemberCheck" resultType="map">
+	/* DeptMemberRegMapper.xml | selectDeptMemberCheck */
+    SELECT DM.CUST_CD
+      FROM CHM_DEPT_MEMBER DM
+     WHERE DM.CORP_CD = #{corpCd}
+       AND DM.CHM_DEPT_CD = #{chmDeptCd}
+       AND DM.CUST_CD = #{custCd}
+       AND DM.FR_DT = #{frDt}
+	</select>
+
+	<insert id="insertDeptMember">
+	/* DeptMemberRegMapper.xml | insertDeptMember */
+    INSERT INTO CHM_DEPT_MEMBER (
+           CORP_CD, CHM_DEPT_CD, CUST_CD, FR_DT, TO_DT, ROLE_TP, PART_TXT, REMARK_TXT
+         , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME
+    ) VALUES (
+           #{corpCd}, #{chmDeptCd}, #{custCd}, #{frDt}, #{toDt}, COALESCE(#{roleTp}, '90'), #{partTxt}, #{remarkTxt}
+         , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP
+    )
+	</insert>
+
+	<!-- 시작일(PK) 변경 가능 : 원래 시작일(ORG_FR_DT)로 찾는다 -->
+	<update id="updateDeptMember">
+	/* DeptMemberRegMapper.xml | updateDeptMember */
+    UPDATE CHM_DEPT_MEMBER
+       SET FR_DT           = #{frDt}
+         , TO_DT           = #{toDt}
+         , ROLE_TP         = COALESCE(#{roleTp}, '90')
+         , PART_TXT        = #{partTxt}
+         , REMARK_TXT      = #{remarkTxt}
+         , UPDATE_USER_ID  = #{updateUserId}
+         , UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHERE CORP_CD = #{corpCd}
+       AND CHM_DEPT_CD = #{chmDeptCd}
+       AND CUST_CD = #{custCd}
+       AND FR_DT = #{orgFrDt}
+	</update>
+
+	<delete id="deleteDeptMember">
+	/* DeptMemberRegMapper.xml | deleteDeptMember */
+    DELETE FROM CHM_DEPT_MEMBER
+     WHERE CORP_CD = #{corpCd}
+       AND CHM_DEPT_CD = #{chmDeptCd}
+       AND CUST_CD = #{custCd}
+       AND FR_DT = #{orgFrDt}
+	</delete>
+</mapper>
