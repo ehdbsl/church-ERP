@@ -1,0 +1,7 @@
+target/
+node_modules/
+*.class
+*.log
+.idea/
+.vscode/
+Thumbs.db
