@@ -1,7 +1,7 @@
-# church-ERP — 교회 ERP (vmerp 확장 모듈 `chm`)
+# church-ERP — 교회 ERP (확장 모듈 `chm`)
 
-bizbee vmerp(Spring Boot 2.3 / MyBatis / AngularJS + Wijmo) 위에 올리는 교회 관리 모듈 1차 증분.
-vmerp 본체는 비공개이므로 이 저장소에는 **교회 ERP용으로 새로 만든 파일**과 공유 파일에 **추가할 조각(patches/)**만 있다.
+church ERP 플랫폼(Spring Boot 2.3 / MyBatis / AngularJS + Wijmo) 위에 올리는 교회 관리 모듈 1차 증분.
+ERP 본체는 비공개이므로 이 저장소에는 **교회 ERP용으로 새로 만든 파일**과 공유 파일에 **추가할 조각(patches/)**만 있다.
 
 ## 구성
 
@@ -9,7 +9,7 @@ vmerp 본체는 비공개이므로 이 저장소에는 **교회 ERP용으로 새
 |---|---|---|
 | DB | `db/chm/01_CHM_DDL.sql` | CHM_PARISH, CHM_MEMBER_EXT, CHM_POSITION_HIST, CHM_ATTEND, CHM_OFFERING_TP, CHM_OFFERING, CHM_WEEK_CLOSE (Oracle) |
 | DB | `db/chm/02_CHM_SEED_CODE.sql` | SYS_CODE CHM002~CHM011, SFI037 '17' 교인, 헌금종류 표준셋, 교구 샘플 트리 |
-| DB | `db/chm/03_CHM_SEED_PROGRAM_MENU.sql` | SYS_PROGRAM 4건 (PROGRAM_ID 채번 규칙은 bizbee 표준에 맞춰 확정 필요) |
+| DB | `db/chm/03_CHM_SEED_PROGRAM_MENU.sql` | SYS_PROGRAM 4건 (PROGRAM_ID 채번 규칙은 church ERP 표준에 맞춰 확정 필요) |
 | API | `web-api/.../business/chm/member_mgm/member_reg` | 교인 등록 `/chm/memberReg` (query, queryFamily, queryPosition, save, getNewCustCd) |
 | API | `web-api/.../business/chm/parish_mgm/parish_reg` | 교구 편성 `/chm/parishReg` (query 트리, save, queryMember, moveMember) |
 | API | `web-api/.../business/chm/parish_mgm/attend_reg` | 출석 입력 `/chm/attendReg` (query, querySummary, save=MERGE) |
@@ -26,17 +26,17 @@ vmerp 본체는 비공개이므로 이 저장소에는 **교회 ERP용으로 새
 - 거래처 저장·채번은 `CustRegService`, 후원자 INSERT/UPDATE는 `SponsorRegMapper`를 재사용.
 - 교인 삭제 금지(상태 이명·별세·탈퇴로 처리) — 후원자 탈퇴여부와 동기화하여 알림 대상에서 제외.
 
-## vmerp에 적용하는 순서
+## church ERP에 적용하는 순서
 
 1. `db/chm/01_CHM_DDL.sql` → `02_CHM_SEED_CODE.sql` → `03_CHM_SEED_PROGRAM_MENU.sql` 실행 (CORP_CD 'CHURCH01' 샘플).
-2. `web-api`, `web-page` 폴더를 vmerp 워크스페이스에 그대로 겹쳐 복사.
+2. `web-api`, `web-page` 폴더를 church ERP 워크스페이스에 그대로 겹쳐 복사.
 3. `patches/*.add` 내용을 각각 `CodeNameCmmMapper.xml`, `index.html`에 추가.
 4. SYS_MENU 에 4개 프로그램 연결 후 권한 부여.
 
 ## 검증 상태 (2026-12-17)
 
 - Java 16개 클래스 javac(JDK 21, -source 8) 컴파일 통과. `node --check` JS 4개 통과. 매퍼 XML 태그 균형 확인.
-- DB 실행·화면 구동은 아직 안 했다 (vmerp 테스트 서버에 DDL 적용 후 확인 필요).
+- DB 실행·화면 구동은 아직 안 했다 (church ERP 테스트 서버에 DDL 적용 후 확인 필요).
 
 ## 다음 증분(2차)
 

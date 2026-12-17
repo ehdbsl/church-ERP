@@ -1,7 +1,7 @@
 /**
  * Template Name: VMERP
  * Version: 1.0.0
- * Author: bizbee 교회ERP
+ * Author: church ERP
  * Date : 2026.12.17
  * ProgramName : 교구·구역·셀 편성 (교회 ERP)  REQ-ORG-F-001
  * 원본 : basic/class-mgm/classification-hierarchy-reg (vm-tree) + 우측 교인 그리드 일괄 이동

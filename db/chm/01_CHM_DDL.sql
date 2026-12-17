@@ -1,7 +1,7 @@
 -- =====================================================================
 -- 교회 ERP (CHM) 확장 테이블 DDL  v0.1  2026-12-17
 -- 기준 : 교회ERP_구축기획서_v0.1 / 교회ERP_요구사항추적표_v0.1
--- 원칙 : bizbee ERP 표준 테이블(CMM_CUST, CMM_CUST_SPONSOR, FIM_SUPPORT_RECEIVE,
+-- 원칙 : church ERP 표준 테이블(CMM_CUST, CMM_CUST_SPONSOR, FIM_SUPPORT_RECEIVE,
 --        FIM_SUPPORT_PROMISE, SYS_CODE)은 변경하지 않고 CHM_* 테이블로 확장한다.
 -- 대상 : Oracle (VMERP 스키마)
 -- =====================================================================

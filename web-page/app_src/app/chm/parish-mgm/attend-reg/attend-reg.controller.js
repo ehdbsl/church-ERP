@@ -1,7 +1,7 @@
 /**
  * Template Name: VMERP
  * Version: 1.0.0
- * Author: bizbee 교회ERP
+ * Author: church ERP
  * Date : 2026.12.17
  * ProgramName : 예배별 출석 입력 (교회 ERP)  REQ-ORG-F-002
  * 교인 전원을 펼쳐 체크 → 변경 행(add/edit)만 CHM_ATTEND 에 MERGE

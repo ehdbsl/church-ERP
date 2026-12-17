@@ -1,7 +1,7 @@
 /**
  * Template Name: VMERP
  * Version: 1.0.0
- * Author: bizbee 교회ERP
+ * Author: church ERP
  * Date : 2026.12.17
  * ProgramName : 헌금 봉투 빠른 입력 (교회 ERP)  REQ-DON-F-004 / REQ-SYS-NF-005
  * 원본 : fim/spns-mgm/donation-reg (후원금등록) 그리드 입력. 헌금 원장 = FIM_SUPPORT_RECEIVE + CHM_OFFERING

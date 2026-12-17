@@ -1,7 +1,7 @@
 /**
  * Template Name: VMERP
  * Version: 1.0.0
- * Author: bizbee 교회ERP
+ * Author: church ERP
  * Date : 2026.12.17
  * ProgramName : 교인 등록 (교회 ERP)  REQ-MBR-F-001/002/003/005/007
  * 원본 : fim/spns-mgm/sponsor-reg (후원자등록) + relation-reg 의 채번·주민번호 처리
