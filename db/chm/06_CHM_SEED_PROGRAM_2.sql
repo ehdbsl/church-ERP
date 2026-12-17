@@ -1,0 +1,172 @@
+-- =====================================================================
+-- 교회 ERP (CHM) 프로그램 시드 2차  v0.1  2026-12-17   (03_CHM_SEED_PROGRAM_MENU.sql 이후 실행)
+-- PROGRAM_ID 채번 규칙(church ERP 표준)은 운영 DB 확인 후 치환한다 → 임시 'CHM_xxx'.
+-- =====================================================================
+
+INSERT INTO SYS_PROGRAM (PROGRAM_ID, PROGRAM_NM, SYSTEM_CD, MODULE_CD, DEV_LANG_TP, URL_SAME_YN, PROGRAM_URL, EXCLUSIVE_TP, PAGE_TP,
+                         SELECT_YN, INSERT_YN, DELETE_YN, UPDATE_YN, PRINT_YN, EXCEL_YN,
+                         BTN01_YN, BTN02_YN, BTN03_YN, BTN04_YN, BTN05_YN, BTN01_TXT, BTN02_TXT, BTN03_TXT, BTN04_TXT, BTN05_TXT,
+                         USE_YN, REMARK_TXT, INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME)
+VALUES ('CHM_MBR_SEARCH', '교인 조회·검색', 'CHM', 'MBR', '10', '1', 'app/chm/member-mgm/member-search/member-search.html', '10', '10',
+        '1','0','0','0','0','1', '1','0','0','0','0', '알림톡 대상 추가',NULL,NULL,NULL,NULL,
+        '1', 'REQ-MBR-F-004/007', 'ADMIN', SYSDATE, 'ADMIN', SYSDATE);
+
+INSERT INTO SYS_PROGRAM (PROGRAM_ID, PROGRAM_NM, SYSTEM_CD, MODULE_CD, DEV_LANG_TP, URL_SAME_YN, PROGRAM_URL, EXCLUSIVE_TP, PAGE_TP,
+                         SELECT_YN, INSERT_YN, DELETE_YN, UPDATE_YN, PRINT_YN, EXCEL_YN,
+                         BTN01_YN, BTN02_YN, BTN03_YN, BTN04_YN, BTN05_YN, BTN01_TXT, BTN02_TXT, BTN03_TXT, BTN04_TXT, BTN05_TXT,
+                         USE_YN, REMARK_TXT, INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME)
+VALUES ('CHM_MBR_POSITION', '직분 임명·변경 이력', 'CHM', 'MBR', '10', '1', 'app/chm/member-mgm/position-hist-reg/position-hist-reg.html', '10', '10',
+        '1','1','1','1','1','1', '0','0','0','0','0', NULL,NULL,NULL,NULL,NULL,
+        '1', 'REQ-MBR-F-005', 'ADMIN', SYSDATE, 'ADMIN', SYSDATE);
+
+INSERT INTO SYS_PROGRAM (PROGRAM_ID, PROGRAM_NM, SYSTEM_CD, MODULE_CD, DEV_LANG_TP, URL_SAME_YN, PROGRAM_URL, EXCLUSIVE_TP, PAGE_TP,
+                         SELECT_YN, INSERT_YN, DELETE_YN, UPDATE_YN, PRINT_YN, EXCEL_YN,
+                         BTN01_YN, BTN02_YN, BTN03_YN, BTN04_YN, BTN05_YN, BTN01_TXT, BTN02_TXT, BTN03_TXT, BTN04_TXT, BTN05_TXT,
+                         USE_YN, REMARK_TXT, INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME)
+VALUES ('CHM_MBR_NEWCOMER', '새가족 등록·정착 관리', 'CHM', 'MBR', '10', '1', 'app/chm/member-mgm/newcomer-reg/newcomer-reg.html', '10', '10',
+        '1','0','0','1','0','1', '1','0','0','0','0', '정식교인 전환',NULL,NULL,NULL,NULL,
+        '1', 'REQ-MBR-F-006', 'ADMIN', SYSDATE, 'ADMIN', SYSDATE);
+
+INSERT INTO SYS_PROGRAM (PROGRAM_ID, PROGRAM_NM, SYSTEM_CD, MODULE_CD, DEV_LANG_TP, URL_SAME_YN, PROGRAM_URL, EXCLUSIVE_TP, PAGE_TP,
+                         SELECT_YN, INSERT_YN, DELETE_YN, UPDATE_YN, PRINT_YN, EXCEL_YN,
+                         BTN01_YN, BTN02_YN, BTN03_YN, BTN04_YN, BTN05_YN, BTN01_TXT, BTN02_TXT, BTN03_TXT, BTN04_TXT, BTN05_TXT,
+                         USE_YN, REMARK_TXT, INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME)
+VALUES ('CHM_MBR_MIG', '교인 데이터 일괄 이관', 'CHM', 'MBR', '10', '1', 'app/chm/member-mgm/member-mig-reg/member-mig-reg.html', '10', '10',
+        '1','1','1','1','0','1', '1','0','0','0','0', '이관 실행',NULL,NULL,NULL,NULL,
+        '1', 'REQ-MBR-F-009/DON-F-011', 'ADMIN', SYSDATE, 'ADMIN', SYSDATE);
+
+INSERT INTO SYS_PROGRAM (PROGRAM_ID, PROGRAM_NM, SYSTEM_CD, MODULE_CD, DEV_LANG_TP, URL_SAME_YN, PROGRAM_URL, EXCLUSIVE_TP, PAGE_TP,
+                         SELECT_YN, INSERT_YN, DELETE_YN, UPDATE_YN, PRINT_YN, EXCEL_YN,
+                         BTN01_YN, BTN02_YN, BTN03_YN, BTN04_YN, BTN05_YN, BTN01_TXT, BTN02_TXT, BTN03_TXT, BTN04_TXT, BTN05_TXT,
+                         USE_YN, REMARK_TXT, INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME)
+VALUES ('CHM_ORG_ABSENT', '장기 결석자 추출', 'CHM', 'ORG', '10', '1', 'app/chm/parish-mgm/absent-search/absent-search.html', '10', '10',
+        '1','0','0','1','0','1', '1','0','0','0','0', '심방 요청 생성',NULL,NULL,NULL,NULL,
+        '1', 'REQ-ORG-F-003', 'ADMIN', SYSDATE, 'ADMIN', SYSDATE);
+
+INSERT INTO SYS_PROGRAM (PROGRAM_ID, PROGRAM_NM, SYSTEM_CD, MODULE_CD, DEV_LANG_TP, URL_SAME_YN, PROGRAM_URL, EXCLUSIVE_TP, PAGE_TP,
+                         SELECT_YN, INSERT_YN, DELETE_YN, UPDATE_YN, PRINT_YN, EXCEL_YN,
+                         BTN01_YN, BTN02_YN, BTN03_YN, BTN04_YN, BTN05_YN, BTN01_TXT, BTN02_TXT, BTN03_TXT, BTN04_TXT, BTN05_TXT,
+                         USE_YN, REMARK_TXT, INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME)
+VALUES ('CHM_ORG_VISIT', '심방·상담 일지', 'CHM', 'ORG', '10', '1', 'app/chm/parish-mgm/visit-reg/visit-reg.html', '10', '10',
+        '1','1','1','1','1','0', '0','0','0','0','0', NULL,NULL,NULL,NULL,NULL,
+        '1', 'REQ-ORG-F-004', 'ADMIN', SYSDATE, 'ADMIN', SYSDATE);
+
+INSERT INTO SYS_PROGRAM (PROGRAM_ID, PROGRAM_NM, SYSTEM_CD, MODULE_CD, DEV_LANG_TP, URL_SAME_YN, PROGRAM_URL, EXCLUSIVE_TP, PAGE_TP,
+                         SELECT_YN, INSERT_YN, DELETE_YN, UPDATE_YN, PRINT_YN, EXCEL_YN,
+                         BTN01_YN, BTN02_YN, BTN03_YN, BTN04_YN, BTN05_YN, BTN01_TXT, BTN02_TXT, BTN03_TXT, BTN04_TXT, BTN05_TXT,
+                         USE_YN, REMARK_TXT, INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME)
+VALUES ('CHM_ORG_DEPT', '부서·기관 소속 관리', 'CHM', 'ORG', '10', '1', 'app/chm/parish-mgm/dept-member-reg/dept-member-reg.html', '10', '10',
+        '1','1','1','1','0','1', '0','0','0','0','0', NULL,NULL,NULL,NULL,NULL,
+        '1', 'REQ-ORG-F-005', 'ADMIN', SYSDATE, 'ADMIN', SYSDATE);
+
+INSERT INTO SYS_PROGRAM (PROGRAM_ID, PROGRAM_NM, SYSTEM_CD, MODULE_CD, DEV_LANG_TP, URL_SAME_YN, PROGRAM_URL, EXCLUSIVE_TP, PAGE_TP,
+                         SELECT_YN, INSERT_YN, DELETE_YN, UPDATE_YN, PRINT_YN, EXCEL_YN,
+                         BTN01_YN, BTN02_YN, BTN03_YN, BTN04_YN, BTN05_YN, BTN01_TXT, BTN02_TXT, BTN03_TXT, BTN04_TXT, BTN05_TXT,
+                         USE_YN, REMARK_TXT, INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME)
+VALUES ('CHM_DON_OFFTP', '헌금 종류·목적 코드 관리', 'CHM', 'DON', '10', '1', 'app/chm/offering-mgm/offering-tp-reg/offering-tp-reg.html', '10', '10',
+        '1','1','1','1','0','0', '1','0','0','0','0', '표준 코드 세팅',NULL,NULL,NULL,NULL,
+        '1', 'REQ-DON-F-001/002', 'ADMIN', SYSDATE, 'ADMIN', SYSDATE);
+
+INSERT INTO SYS_PROGRAM (PROGRAM_ID, PROGRAM_NM, SYSTEM_CD, MODULE_CD, DEV_LANG_TP, URL_SAME_YN, PROGRAM_URL, EXCLUSIVE_TP, PAGE_TP,
+                         SELECT_YN, INSERT_YN, DELETE_YN, UPDATE_YN, PRINT_YN, EXCEL_YN,
+                         BTN01_YN, BTN02_YN, BTN03_YN, BTN04_YN, BTN05_YN, BTN01_TXT, BTN02_TXT, BTN03_TXT, BTN04_TXT, BTN05_TXT,
+                         USE_YN, REMARK_TXT, INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME)
+VALUES ('CHM_DON_CLOSE', '헌금 주차 마감', 'CHM', 'DON', '10', '1', 'app/chm/offering-mgm/week-close-reg/week-close-reg.html', '10', '10',
+        '1','0','0','1','1','0', '1','0','0','0','0', '마감 실행',NULL,NULL,NULL,NULL,
+        '1', 'REQ-DON-F-005/009', 'ADMIN', SYSDATE, 'ADMIN', SYSDATE);
+
+INSERT INTO SYS_PROGRAM (PROGRAM_ID, PROGRAM_NM, SYSTEM_CD, MODULE_CD, DEV_LANG_TP, URL_SAME_YN, PROGRAM_URL, EXCLUSIVE_TP, PAGE_TP,
+                         SELECT_YN, INSERT_YN, DELETE_YN, UPDATE_YN, PRINT_YN, EXCEL_YN,
+                         BTN01_YN, BTN02_YN, BTN03_YN, BTN04_YN, BTN05_YN, BTN01_TXT, BTN02_TXT, BTN03_TXT, BTN04_TXT, BTN05_TXT,
+                         USE_YN, REMARK_TXT, INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME)
+VALUES ('CHM_DON_PLEDGE', '작정(약정) 헌금 진척 조회', 'CHM', 'DON', '10', '1', 'app/chm/offering-mgm/pledge-search/pledge-search.html', '10', '10',
+        '1','1','1','1','0','1', '1','0','0','0','0', '독려 알림톡',NULL,NULL,NULL,NULL,
+        '1', 'REQ-DON-F-008', 'ADMIN', SYSDATE, 'ADMIN', SYSDATE);
+
+INSERT INTO SYS_PROGRAM (PROGRAM_ID, PROGRAM_NM, SYSTEM_CD, MODULE_CD, DEV_LANG_TP, URL_SAME_YN, PROGRAM_URL, EXCLUSIVE_TP, PAGE_TP,
+                         SELECT_YN, INSERT_YN, DELETE_YN, UPDATE_YN, PRINT_YN, EXCEL_YN,
+                         BTN01_YN, BTN02_YN, BTN03_YN, BTN04_YN, BTN05_YN, BTN01_TXT, BTN02_TXT, BTN03_TXT, BTN04_TXT, BTN05_TXT,
+                         USE_YN, REMARK_TXT, INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME)
+VALUES ('CHM_DON_BULLETIN', '주보용 헌금 집계표', 'CHM', 'DON', '10', '1', 'app/chm/offering-mgm/bulletin-report/bulletin-report.html', '10', '10',
+        '1','0','0','0','1','0', '0','0','0','0','0', NULL,NULL,NULL,NULL,NULL,
+        '1', 'REQ-DON-F-009', 'ADMIN', SYSDATE, 'ADMIN', SYSDATE);
+
+INSERT INTO SYS_PROGRAM (PROGRAM_ID, PROGRAM_NM, SYSTEM_CD, MODULE_CD, DEV_LANG_TP, URL_SAME_YN, PROGRAM_URL, EXCLUSIVE_TP, PAGE_TP,
+                         SELECT_YN, INSERT_YN, DELETE_YN, UPDATE_YN, PRINT_YN, EXCEL_YN,
+                         BTN01_YN, BTN02_YN, BTN03_YN, BTN04_YN, BTN05_YN, BTN01_TXT, BTN02_TXT, BTN03_TXT, BTN04_TXT, BTN05_TXT,
+                         USE_YN, REMARK_TXT, INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME)
+VALUES ('CHM_DON_CMS', 'CMS 출금 결과 헌금 생성', 'CHM', 'DON', '10', '1', 'app/chm/offering-mgm/cms-result-reg/cms-result-reg.html', '10', '10',
+        '1','1','0','1','0','1', '1','0','0','0','0', '자동 매칭',NULL,NULL,NULL,NULL,
+        '1', 'REQ-CMS-F-003/004', 'ADMIN', SYSDATE, 'ADMIN', SYSDATE);
+
+INSERT INTO SYS_PROGRAM (PROGRAM_ID, PROGRAM_NM, SYSTEM_CD, MODULE_CD, DEV_LANG_TP, URL_SAME_YN, PROGRAM_URL, EXCLUSIVE_TP, PAGE_TP,
+                         SELECT_YN, INSERT_YN, DELETE_YN, UPDATE_YN, PRINT_YN, EXCEL_YN,
+                         BTN01_YN, BTN02_YN, BTN03_YN, BTN04_YN, BTN05_YN, BTN01_TXT, BTN02_TXT, BTN03_TXT, BTN04_TXT, BTN05_TXT,
+                         USE_YN, REMARK_TXT, INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME)
+VALUES ('CHM_RCT_ISSUE', '기부금영수증 발급', 'CHM', 'RCT', '10', '1', 'app/chm/receipt-mgm/receipt-issue-reg/receipt-issue-reg.html', '10', '10',
+        '1','0','0','0','1','1', '1','0','0','0','0', '일괄 생성',NULL,NULL,NULL,NULL,
+        '1', 'REQ-RCT-F-001/003', 'ADMIN', SYSDATE, 'ADMIN', SYSDATE);
+
+INSERT INTO SYS_PROGRAM (PROGRAM_ID, PROGRAM_NM, SYSTEM_CD, MODULE_CD, DEV_LANG_TP, URL_SAME_YN, PROGRAM_URL, EXCLUSIVE_TP, PAGE_TP,
+                         SELECT_YN, INSERT_YN, DELETE_YN, UPDATE_YN, PRINT_YN, EXCEL_YN,
+                         BTN01_YN, BTN02_YN, BTN03_YN, BTN04_YN, BTN05_YN, BTN01_TXT, BTN02_TXT, BTN03_TXT, BTN04_TXT, BTN05_TXT,
+                         USE_YN, REMARK_TXT, INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME)
+VALUES ('CHM_RCT_HOMETAX', '홈택스 제출 파일', 'CHM', 'RCT', '10', '1', 'app/chm/receipt-mgm/hometax-file-reg/hometax-file-reg.html', '10', '10',
+        '1','0','0','0','0','1', '1','0','0','0','0', '제출 파일 생성',NULL,NULL,NULL,NULL,
+        '1', 'REQ-RCT-F-004/005', 'ADMIN', SYSDATE, 'ADMIN', SYSDATE);
+
+INSERT INTO SYS_PROGRAM (PROGRAM_ID, PROGRAM_NM, SYSTEM_CD, MODULE_CD, DEV_LANG_TP, URL_SAME_YN, PROGRAM_URL, EXCLUSIVE_TP, PAGE_TP,
+                         SELECT_YN, INSERT_YN, DELETE_YN, UPDATE_YN, PRINT_YN, EXCEL_YN,
+                         BTN01_YN, BTN02_YN, BTN03_YN, BTN04_YN, BTN05_YN, BTN01_TXT, BTN02_TXT, BTN03_TXT, BTN04_TXT, BTN05_TXT,
+                         USE_YN, REMARK_TXT, INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME)
+VALUES ('CHM_COM_MSG', '알림톡·SMS 발송', 'CHM', 'COM', '10', '1', 'app/chm/comm-mgm/msg-send-reg/msg-send-reg.html', '10', '10',
+        '1','0','0','0','0','1', '1','0','0','0','0', '발송',NULL,NULL,NULL,NULL,
+        '1', 'REQ-COM-F-001/004', 'ADMIN', SYSDATE, 'ADMIN', SYSDATE);
+
+INSERT INTO SYS_PROGRAM (PROGRAM_ID, PROGRAM_NM, SYSTEM_CD, MODULE_CD, DEV_LANG_TP, URL_SAME_YN, PROGRAM_URL, EXCLUSIVE_TP, PAGE_TP,
+                         SELECT_YN, INSERT_YN, DELETE_YN, UPDATE_YN, PRINT_YN, EXCEL_YN,
+                         BTN01_YN, BTN02_YN, BTN03_YN, BTN04_YN, BTN05_YN, BTN01_TXT, BTN02_TXT, BTN03_TXT, BTN04_TXT, BTN05_TXT,
+                         USE_YN, REMARK_TXT, INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME)
+VALUES ('CHM_COM_AGREE', '수신동의·거부 관리', 'CHM', 'COM', '10', '1', 'app/chm/comm-mgm/agree-reg/agree-reg.html', '10', '10',
+        '1','0','0','1','0','1', '0','0','0','0','0', NULL,NULL,NULL,NULL,NULL,
+        '1', 'REQ-COM-F-004', 'ADMIN', SYSDATE, 'ADMIN', SYSDATE);
+
+INSERT INTO SYS_PROGRAM (PROGRAM_ID, PROGRAM_NM, SYSTEM_CD, MODULE_CD, DEV_LANG_TP, URL_SAME_YN, PROGRAM_URL, EXCLUSIVE_TP, PAGE_TP,
+                         SELECT_YN, INSERT_YN, DELETE_YN, UPDATE_YN, PRINT_YN, EXCEL_YN,
+                         BTN01_YN, BTN02_YN, BTN03_YN, BTN04_YN, BTN05_YN, BTN01_TXT, BTN02_TXT, BTN03_TXT, BTN04_TXT, BTN05_TXT,
+                         USE_YN, REMARK_TXT, INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME)
+VALUES ('CHM_COM_EVENT', '교회 행사·일정 관리', 'CHM', 'COM', '10', '1', 'app/chm/comm-mgm/event-reg/event-reg.html', '10', '10',
+        '1','1','1','1','1','0', '0','0','0','0','0', NULL,NULL,NULL,NULL,NULL,
+        '1', 'REQ-COM-F-005', 'ADMIN', SYSDATE, 'ADMIN', SYSDATE);
+
+INSERT INTO SYS_PROGRAM (PROGRAM_ID, PROGRAM_NM, SYSTEM_CD, MODULE_CD, DEV_LANG_TP, URL_SAME_YN, PROGRAM_URL, EXCLUSIVE_TP, PAGE_TP,
+                         SELECT_YN, INSERT_YN, DELETE_YN, UPDATE_YN, PRINT_YN, EXCEL_YN,
+                         BTN01_YN, BTN02_YN, BTN03_YN, BTN04_YN, BTN05_YN, BTN01_TXT, BTN02_TXT, BTN03_TXT, BTN04_TXT, BTN05_TXT,
+                         USE_YN, REMARK_TXT, INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME)
+VALUES ('CHM_HRM_PAYTP', '종교인 소득 급여 유형', 'CHM', 'HRM', '10', '1', 'app/chm/hrm-mgm/pay-type-reg/pay-type-reg.html', '10', '10',
+        '1','0','0','1','1','0', '1','0','0','0','0', '간이세액 재계산',NULL,NULL,NULL,NULL,
+        '1', 'REQ-HRM-F-002/005', 'ADMIN', SYSDATE, 'ADMIN', SYSDATE);
+
+INSERT INTO SYS_PROGRAM (PROGRAM_ID, PROGRAM_NM, SYSTEM_CD, MODULE_CD, DEV_LANG_TP, URL_SAME_YN, PROGRAM_URL, EXCLUSIVE_TP, PAGE_TP,
+                         SELECT_YN, INSERT_YN, DELETE_YN, UPDATE_YN, PRINT_YN, EXCEL_YN,
+                         BTN01_YN, BTN02_YN, BTN03_YN, BTN04_YN, BTN05_YN, BTN01_TXT, BTN02_TXT, BTN03_TXT, BTN04_TXT, BTN05_TXT,
+                         USE_YN, REMARK_TXT, INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME)
+VALUES ('CHM_FIM_SETTLE', '수입·지출 결산서', 'CHM', 'FIM', '10', '1', 'app/chm/fim-mgm/settle-report/settle-report.html', '10', '10',
+        '1','0','0','1','1','1', '1','0','0','0','0', '결산 집계',NULL,NULL,NULL,NULL,
+        '1', 'REQ-FIM-F-007', 'ADMIN', SYSDATE, 'ADMIN', SYSDATE);
+
+INSERT INTO SYS_PROGRAM (PROGRAM_ID, PROGRAM_NM, SYSTEM_CD, MODULE_CD, DEV_LANG_TP, URL_SAME_YN, PROGRAM_URL, EXCLUSIVE_TP, PAGE_TP,
+                         SELECT_YN, INSERT_YN, DELETE_YN, UPDATE_YN, PRINT_YN, EXCEL_YN,
+                         BTN01_YN, BTN02_YN, BTN03_YN, BTN04_YN, BTN05_YN, BTN01_TXT, BTN02_TXT, BTN03_TXT, BTN04_TXT, BTN05_TXT,
+                         USE_YN, REMARK_TXT, INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME)
+VALUES ('CHM_SYS_ONBOARD', '교회별 회사코드 생성', 'CHM', 'SYS', '10', '1', 'app/chm/sys-mgm/church-onboard-reg/church-onboard-reg.html', '10', '10',
+        '1','1','0','1','0','0', '1','0','0','0','0', '생성 실행',NULL,NULL,NULL,NULL,
+        '1', 'REQ-SYS-F-001/002/004', 'ADMIN', SYSDATE, 'ADMIN', SYSDATE);
+
+INSERT INTO SYS_PROGRAM (PROGRAM_ID, PROGRAM_NM, SYSTEM_CD, MODULE_CD, DEV_LANG_TP, URL_SAME_YN, PROGRAM_URL, EXCLUSIVE_TP, PAGE_TP,
+                         SELECT_YN, INSERT_YN, DELETE_YN, UPDATE_YN, PRINT_YN, EXCEL_YN,
+                         BTN01_YN, BTN02_YN, BTN03_YN, BTN04_YN, BTN05_YN, BTN01_TXT, BTN02_TXT, BTN03_TXT, BTN04_TXT, BTN05_TXT,
+                         USE_YN, REMARK_TXT, INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME)
+VALUES ('CHM_SYS_GROUP', '노회·교단 다중 교회 조회', 'CHM', 'SYS', '10', '1', 'app/chm/sys-mgm/church-group-search/church-group-search.html', '10', '10',
+        '1','0','0','0','1','1', '1','0','0','0','0', '요약 집계',NULL,NULL,NULL,NULL,
+        '1', 'REQ-SYS-F-006', 'ADMIN', SYSDATE, 'ADMIN', SYSDATE);
