@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.vmerp.business.chm.sys_mgm.church_group_search.ChurchGroupSearchMapper">
+
+	<!-- 그룹 콤보 : 전체 (권한은 조회 시 검증) -->
+	<select id="selectGroupCombo" resultType="erpmap">
+	/* ChurchGroupSearchMapper.xml | selectGroupCombo */
+    SELECT G.GROUP_CD AS CODE
+         , G.GROUP_NM || ' (' || (SELECT COUNT(*) FROM CHM_CORP_PROFILE P WHERE P.GROUP_CD = G.GROUP_CD) || '교회)' AS NAME
+         , G.DENOM_TP
+      FROM CHM_CHURCH_GROUP G
+     WHERE G.USE_YN = '1'
+     ORDER BY G.GROUP_NM
+	</select>
+
+	<!-- 권한 : 노회 사무국 계정 또는 소속 회사 -->
+	<select id="selectGroupAuthCount" resultType="_int">
+	/* ChurchGroupSearchMapper.xml | selectGroupAuthCount */
+    SELECT COUNT(*)
+      FROM DUAL
+     WHERE EXISTS (SELECT 1 FROM CHM_CHURCH_GROUP G WHERE G.GROUP_CD = #{groupCd} AND G.ADMIN_USER_ID = #{userId})
+        OR EXISTS (SELECT 1 FROM CHM_CORP_PROFILE P WHERE P.CORP_CD = #{corpCd} AND P.GROUP_CD = #{groupCd})
+	</select>
+
+	<!-- 교회별 요약 : 소속 교회 전체 (요약 미집계 교회도 표시) -->
+	<select id="selectGroupChurchList" resultType="erpmap">
+	/* ChurchGroupSearchMapper.xml | selectGroupChurchList */
+    SELECT P.GROUP_CD
+         , P.CORP_CD
+         , P.CHURCH_NM
+         , P.SENIOR_PASTOR_NM
+         , P.DENOM_TP
+         , #{baseYear} AS BASE_YEAR
+         , COALESCE(S.MEMBER_CNT, 0) AS MEMBER_CNT
+         , COALESCE(S.ATTEND_AVG_CNT, 0) AS ATTEND_AVG_CNT
+         , COALESCE(S.OFFERING_AMT, 0) AS OFFERING_AMT
+         , COALESCE(S.PREV_OFFERING_AMT, 0) AS PREV_OFFERING_AMT
+         , CASE WHEN COALESCE(S.PREV_OFFERING_AMT, 0) = 0 THEN NULL
+                ELSE ROUND((S.OFFERING_AMT / S.PREV_OFFERING_AMT - 1) * 100, 1) END AS CHANGE_RATE
+         , COALESCE(S.SETTLE_SUBMIT_YN, '0') AS SETTLE_SUBMIT_YN
+         , COALESCE(S.RECEIPT_CNT, 0) AS RECEIPT_CNT
+         , COALESCE(S.CMS_USE_YN, '0') AS CMS_USE_YN
+         , S.LAST_LOGIN_DT
+         , S.SUMMARY_DATETIME
+         , CASE WHEN S.CORP_CD IS NULL THEN '0' ELSE '1' END AS SUMMARY_YN
+      FROM CHM_CORP_PROFILE P
+           LEFT OUTER JOIN CHM_GROUP_SUMMARY S
+                   ON S.GROUP_CD = P.GROUP_CD
+                  AND S.CORP_CD = P.CORP_CD
+                  AND S.BASE_YEAR = #{baseYear}
+     WHERE P.GROUP_CD = #{groupCd}
+     ORDER BY P.CHURCH_NM, P.CORP_CD
+	</select>
+
+	<!-- KPI -->
+	<select id="selectGroupSummary" resultType="erpmap">
+	/* ChurchGroupSearchMapper.xml | selectGroupSummary */
+    SELECT COUNT(*) AS CHURCH_CNT
+         , COALESCE(SUM(S.MEMBER_CNT), 0) AS MEMBER_SUM
+         , COALESCE(SUM(S.OFFERING_AMT), 0) AS OFFERING_SUM
+         , COALESCE(SUM(S.PREV_OFFERING_AMT), 0) AS PREV_OFFERING_SUM
+         , SUM(CASE WHEN S.SETTLE_SUBMIT_YN = '1' THEN 1 ELSE 0 END) AS SUBMIT_CNT
+         , SUM(CASE WHEN S.CORP_CD IS NULL THEN 1 ELSE 0 END) AS NO_SUMMARY_CNT
+         , (SELECT G.GROUP_NM FROM CHM_CHURCH_GROUP G WHERE G.GROUP_CD = #{groupCd}) AS GROUP_NM
+      FROM CHM_CORP_PROFILE P
+           LEFT OUTER JOIN CHM_GROUP_SUMMARY S
+                   ON S.GROUP_CD = P.GROUP_CD
+                  AND S.CORP_CD = P.CORP_CD
+                  AND S.BASE_YEAR = #{baseYear}
+     WHERE P.GROUP_CD = #{groupCd}
+	</select>
+
+	<!-- 현재 회사 당년 집계 (배치 대용) -->
+	<select id="selectCorpYearSummary" resultType="erpmap">
+	/* ChurchGroupSearchMapper.xml | selectCorpYearSummary */
+    SELECT P.CORP_CD
+         , P.GROUP_CD
+         , #{baseYear} AS BASE_YEAR
+         /* 재적 : 새가족·정식교인·장기결석(10/20/25) */
+         , (SELECT COUNT(*) FROM CHM_MEMBER_EXT E WHERE E.CORP_CD = P.CORP_CD AND E.MEMBER_ST IN ('10','20','25')) AS MEMBER_CNT
+         /* 평균 출석 : 당년 예배일별 출석자 수 평균 */
+         , COALESCE((SELECT ROUND(AVG(X.CNT))
+                       FROM (SELECT T.ATTEND_DT, COUNT(DISTINCT T.CUST_CD) AS CNT
+                               FROM CHM_ATTEND T
+                              WHERE T.CORP_CD = P.CORP_CD
+                                AND T.ATTEND_YN = '1'
+                                AND TO_CHAR(T.ATTEND_DT, 'YYYY') = #{baseYear}
+                              GROUP BY T.ATTEND_DT) X), 0) AS ATTEND_AVG_CNT
+         /* 연간 헌금 : 헌금 원장 (FIM_SUPPORT_RECEIVE ∘ CHM_OFFERING) */
+         , COALESCE((SELECT SUM(R.SUPPORT_AMT)
+                       FROM FIM_SUPPORT_RECEIVE R
+                            INNER JOIN CHM_OFFERING O
+                                    ON R.CORP_CD = O.CORP_CD AND R.SUPPORT_DT = O.SUPPORT_DT AND R.SUPPORT_SEQ = O.SUPPORT_SEQ
+                      WHERE R.CORP_CD = P.CORP_CD
+                        AND R.SUPPORT_TP = '1'
+                        AND TO_CHAR(R.SUPPORT_DT, 'YYYY') = #{baseYear}), 0) AS OFFERING_AMT
+         , COALESCE((SELECT SUM(R.SUPPORT_AMT)
+                       FROM FIM_SUPPORT_RECEIVE R
+                            INNER JOIN CHM_OFFERING O
+                                    ON R.CORP_CD = O.CORP_CD AND R.SUPPORT_DT = O.SUPPORT_DT AND R.SUPPORT_SEQ = O.SUPPORT_SEQ
+                      WHERE R.CORP_CD = P.CORP_CD
+                        AND R.SUPPORT_TP = '1'
+                        AND TO_CHAR(R.SUPPORT_DT, 'YYYY') = #{prevYear}), 0) AS PREV_OFFERING_AMT
+         /* 결산 제출 : 당년 결산 금액 존재 */
+         , CASE WHEN EXISTS (SELECT 1 FROM CHM_SETTLE_AMT A WHERE A.CORP_CD = P.CORP_CD AND A.FISCAL_YEAR = #{baseYear} AND A.SETTLE_AMT <![CDATA[ <> ]]> 0) THEN '1' ELSE '0' END AS SETTLE_SUBMIT_YN
+         /* 영수증 발급 건수 : 생성완료·발송완료 */
+         , (SELECT COUNT(*) FROM CHM_RECEIPT C WHERE C.CORP_CD = P.CORP_CD AND C.RECEIPT_YEAR = #{baseYear} AND C.ISSUE_ST IN ('20','30')) AS RECEIPT_CNT
+         /* CMS 사용 */
+         , CASE WHEN EXISTS (SELECT 1 FROM CHM_CMS_PLEDGE M WHERE M.CORP_CD = P.CORP_CD AND M.USE_YN = '1') THEN '1' ELSE '0' END AS CMS_USE_YN
+         , TRUNC(SYSDATE) AS LAST_LOGIN_DT
+      FROM CHM_CORP_PROFILE P
+     WHERE P.CORP_CD = #{corpCd}
+	</select>
+
+	<update id="mergeGroupSummary">
+	/* ChurchGroupSearchMapper.xml | mergeGroupSummary */
+    MERGE INTO CHM_GROUP_SUMMARY S
+    USING (SELECT #{groupCd} AS GROUP_CD, #{corpCd} AS CORP_CD, #{baseYear} AS BASE_YEAR FROM DUAL) K
+       ON (S.GROUP_CD = K.GROUP_CD AND S.CORP_CD = K.CORP_CD AND S.BASE_YEAR = K.BASE_YEAR)
+     WHEN MATCHED THEN
+          UPDATE SET S.MEMBER_CNT        = #{memberCnt}
+                   , S.ATTEND_AVG_CNT    = #{attendAvgCnt}
+                   , S.OFFERING_AMT      = #{offeringAmt}
+                   , S.PREV_OFFERING_AMT = #{prevOfferingAmt}
+                   , S.SETTLE_SUBMIT_YN  = #{settleSubmitYn}
+                   , S.RECEIPT_CNT       = #{receiptCnt}
+                   , S.CMS_USE_YN        = #{cmsUseYn}
+                   , S.LAST_LOGIN_DT     = #{lastLoginDt}
+                   , S.SUMMARY_DATETIME  = CURRENT_TIMESTAMP
+                   , S.UPDATE_USER_ID    = #{updateUserId}
+                   , S.UPDATE_DATETIME   = CURRENT_TIMESTAMP
+     WHEN NOT MATCHED THEN
+          INSERT (GROUP_CD, CORP_CD, BASE_YEAR, MEMBER_CNT, ATTEND_AVG_CNT, OFFERING_AMT, PREV_OFFERING_AMT, SETTLE_SUBMIT_YN, RECEIPT_CNT, CMS_USE_YN, LAST_LOGIN_DT, SUMMARY_DATETIME
+                , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME)
+          VALUES (#{groupCd}, #{corpCd}, #{baseYear}, #{memberCnt}, #{attendAvgCnt}, #{offeringAmt}, #{prevOfferingAmt}, #{settleSubmitYn}, #{receiptCnt}, #{cmsUseYn}, #{lastLoginDt}, CURRENT_TIMESTAMP
+                , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP)
+	</update>
+</mapper>

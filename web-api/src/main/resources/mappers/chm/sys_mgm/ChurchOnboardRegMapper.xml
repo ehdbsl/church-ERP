@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.vmerp.business.chm.sys_mgm.church_onboard_reg.ChurchOnboardRegMapper">
+
+	<select id="selectCorpProfile" resultType="erpmap">
+	/* ChurchOnboardRegMapper.xml | selectCorpProfile */
+    SELECT P.CORP_CD
+         , P.CHURCH_NM
+         , P.DENOM_TP
+         , P.TPL_CORP_CD
+         , P.PARISH_LV_TP
+         , P.FISCAL_FR_MM
+         , P.OPEN_DT
+         , P.SENIOR_PASTOR_NM
+         , P.ORG_REG_NO
+         , P.TEL_NO
+         , P.ADDR_TXT
+         , P.GROUP_CD
+         , P.ONBOARD_ST
+         , (SELECT COUNT(*) FROM CHM_OFFERING_TP T WHERE T.CORP_CD = P.CORP_CD) AS OFFERING_TP_CNT
+         , (SELECT COUNT(*) FROM CHM_PARISH R WHERE R.CORP_CD = P.CORP_CD) AS PARISH_CNT
+         , P.INSERT_DATETIME
+         , P.UPDATE_DATETIME
+      FROM CHM_CORP_PROFILE P
+     WHERE P.CORP_CD = #{corpCd}
+	</select>
+
+	<update id="mergeCorpProfile">
+	/* ChurchOnboardRegMapper.xml | mergeCorpProfile */
+    MERGE INTO CHM_CORP_PROFILE P
+    USING (SELECT #{corpCd} AS CORP_CD FROM DUAL) S
+       ON (P.CORP_CD = S.CORP_CD)
+     WHEN MATCHED THEN
+          UPDATE SET P.CHURCH_NM        = #{churchNm}
+                   , P.DENOM_TP         = #{denomTp}
+                   , P.TPL_CORP_CD      = #{tplCorpCd}
+                   , P.PARISH_LV_TP     = COALESCE(#{parishLvTp}, '3')
+                   , P.FISCAL_FR_MM     = COALESCE(#{fiscalFrMm}, '01')
+                   , P.OPEN_DT          = #{openDt}
+                   , P.SENIOR_PASTOR_NM = #{seniorPastorNm}
+                   , P.ORG_REG_NO       = #{orgRegNo}
+                   , P.TEL_NO           = #{telNo}
+                   , P.ADDR_TXT         = #{addrTxt}
+                   , P.GROUP_CD         = #{groupCd}
+                   , P.ONBOARD_ST       = COALESCE(#{onboardSt}, P.ONBOARD_ST)
+                   , P.UPDATE_USER_ID   = #{updateUserId}
+                   , P.UPDATE_DATETIME  = CURRENT_TIMESTAMP
+     WHEN NOT MATCHED THEN
+          INSERT (CORP_CD, CHURCH_NM, DENOM_TP, TPL_CORP_CD, PARISH_LV_TP, FISCAL_FR_MM, OPEN_DT, SENIOR_PASTOR_NM, ORG_REG_NO, TEL_NO, ADDR_TXT, GROUP_CD, ONBOARD_ST
+                , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME)
+          VALUES (#{corpCd}, #{churchNm}, #{denomTp}, #{tplCorpCd}, COALESCE(#{parishLvTp}, '3'), COALESCE(#{fiscalFrMm}, '01'), #{openDt}, #{seniorPastorNm}, #{orgRegNo}, #{telNo}, #{addrTxt}, #{groupCd}, COALESCE(#{onboardSt}, '10')
+                , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP)
+	</update>
+
+	<!-- 템플릿·대상 회사 건수 -->
+	<select id="selectTemplateCounts" resultType="erpmap">
+	/* ChurchOnboardRegMapper.xml | selectTemplateCounts */
+    SELECT (SELECT COUNT(*) FROM CHM_OFFERING_TP T WHERE T.CORP_CD = #{tplCorpCd} AND T.USE_YN = '1') AS OFFERING_TP_CNT
+         , (SELECT COUNT(*) FROM CHM_PARISH R WHERE R.CORP_CD = #{tplCorpCd} AND R.USE_YN = '1') AS PARISH_CNT
+         , (SELECT COUNT(*) FROM SYS_CODE C WHERE C.CLASS_CD LIKE 'CHM%' AND C.USE_YN = '1') AS CHM_CODE_CNT
+         , (SELECT COUNT(*) FROM CHM_OFFERING_TP T WHERE T.CORP_CD = #{corpCd}) AS TARGET_OFFERING_TP_CNT
+         , (SELECT COUNT(*) FROM CHM_PARISH R WHERE R.CORP_CD = #{corpCd}) AS TARGET_PARISH_CNT
+      FROM DUAL
+	</select>
+
+	<!-- 헌금종류 복사 : 템플릿에 있고 대상 회사에 없는 코드만 -->
+	<insert id="insertOfferingTpFromTpl">
+	/* ChurchOnboardRegMapper.xml | insertOfferingTpFromTpl */
+    INSERT INTO CHM_OFFERING_TP (
+           CORP_CD, OFFERING_CD, OFFERING_NM, OFFERING_GRP, ACCT_CD, BGT_CD, SUPPORT_KD, RECEIPT_YN, BULLETIN_YN, DEPOSIT_METHOD_TP, SORT_SEQ, USE_YN, REMARK_TXT
+         , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME)
+    SELECT #{corpCd}, T.OFFERING_CD, T.OFFERING_NM, T.OFFERING_GRP, T.ACCT_CD, T.BGT_CD, T.SUPPORT_KD, T.RECEIPT_YN, T.BULLETIN_YN, T.DEPOSIT_METHOD_TP, T.SORT_SEQ, T.USE_YN, T.REMARK_TXT
+         , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP
+      FROM CHM_OFFERING_TP T
+     WHERE T.CORP_CD = #{tplCorpCd}
+       AND T.USE_YN = '1'
+       AND NOT EXISTS (SELECT 1 FROM CHM_OFFERING_TP X WHERE X.CORP_CD = #{corpCd} AND X.OFFERING_CD = T.OFFERING_CD)
+	</insert>
+
+	<!-- 교구 복사 : 코드·상위코드 그대로 (같은 코드 체계 유지) -->
+	<insert id="insertParishFromTpl">
+	/* ChurchOnboardRegMapper.xml | insertParishFromTpl */
+    INSERT INTO CHM_PARISH (
+           CORP_CD, PARISH_CD, PARISH_NM, PR_PARISH_CD, PARISH_LV, LEADER_CUST_CD, PASTOR_EMP_NO, SORT_SEQ, USE_YN, REMARK_TXT
+         , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME)
+    SELECT #{corpCd}, R.PARISH_CD, R.PARISH_NM, R.PR_PARISH_CD, R.PARISH_LV, NULL, NULL, R.SORT_SEQ, R.USE_YN, R.REMARK_TXT
+         , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP
+      FROM CHM_PARISH R
+     WHERE R.CORP_CD = #{tplCorpCd}
+       AND R.USE_YN = '1'
+       AND NOT EXISTS (SELECT 1 FROM CHM_PARISH X WHERE X.CORP_CD = #{corpCd} AND X.PARISH_CD = R.PARISH_CD)
+	</insert>
+</mapper>

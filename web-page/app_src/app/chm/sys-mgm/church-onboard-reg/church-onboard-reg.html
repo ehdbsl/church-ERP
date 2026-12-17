@@ -1,0 +1,193 @@
+<div class="church-onboard" ng-controller="ChurchOnboardRegController as vm" data-ng-init="vm.vmInit(menu)"><!-- 교회 ERP 교회별 회사코드 생성 (SaaS 온보딩) (SYS-01, REQ-SYS-F-001/002/004) : 5단계 위저드 -->
+    <style>
+        .church-onboard .steps { display: flex; margin: 0 0 12px 0; padding: 0; list-style: none; }
+        .church-onboard .steps li { flex: 1; text-align: center; padding: 8px 4px; border-bottom: 3px solid #ddd; color: #999; cursor: pointer; }
+        .church-onboard .steps li.active { border-color: #337ab7; color: #337ab7; font-weight: bold; }
+        .church-onboard .steps li.done { border-color: #5cb85c; color: #5cb85c; }
+        .church-onboard .steps li .n { display: inline-block; width: 22px; height: 22px; line-height: 22px; border-radius: 50%; background: #ddd; color: #fff; margin-right: 4px; }
+        .church-onboard .steps li.active .n { background: #337ab7; }
+        .church-onboard .steps li.done .n { background: #5cb85c; }
+    </style>
+
+    <ul class="steps">
+        <li ng-repeat="s in vm.steps" ng-class="{active: vm.step == $index + 1, done: vm.step > $index + 1}" ng-click="vm.goStep($index + 1)"><span class="n">{{$index + 1}}</span>{{s}}</li>
+    </ul>
+
+    <!-- ===================== 1. 교회 정보 ===================== -->
+    <div ng-show="vm.step == 1">
+        <vm-form-title form-title="{{ '1. 교회 정보 (CHM_CORP_PROFILE)' | translate }}">
+            <vm-form-group>
+                <vm-form-label require-mark>{{ '회사코드' | translate }}</vm-form-label>
+                <vm-form-control>
+                    <div class="display-flex">
+                        <input type="text" class="form-control width-120 m-r-5" ng-model="vm.profile.corpCd" maxlength="10" placeholder="CHURCH02" style="text-transform:uppercase">
+                        <button class="btn" type="button" ng-click="vm.query()">{{ '불러오기' | translate }}</button>
+                    </div>
+                </vm-form-control>
+                <vm-form-label require-mark>{{ '교회명' | translate }}</vm-form-label>
+                <vm-form-control>
+                    <input type="text" class="form-control" ng-model="vm.profile.churchNm" maxlength="100">
+                </vm-form-control>
+                <vm-form-label>{{ '교단' | translate }}</vm-form-label>
+                <vm-form-control>
+                    <vm-combo option-first="choose" table-id="SYS_CODE" code="CHM025" ng-model="vm.profile.denomTp" ng-change="vm.changeDenom()"></vm-combo>
+                </vm-form-control>
+            </vm-form-group>
+            <vm-form-group>
+                <vm-form-label>{{ '담임목사' | translate }}</vm-form-label>
+                <vm-form-control>
+                    <input type="text" class="form-control" ng-model="vm.profile.seniorPastorNm" maxlength="50">
+                </vm-form-control>
+                <vm-form-label>{{ '고유번호' | translate }}</vm-form-label>
+                <vm-form-control>
+                    <input type="text" class="form-control" ng-model="vm.profile.orgRegNo" maxlength="20" placeholder="000-82-00000">
+                </vm-form-control>
+                <vm-form-label>{{ '전화' | translate }}</vm-form-label>
+                <vm-form-control>
+                    <input type="text" class="form-control" ng-model="vm.profile.telNo" maxlength="20">
+                </vm-form-control>
+            </vm-form-group>
+            <vm-form-group>
+                <vm-form-label>{{ '주소' | translate }}</vm-form-label>
+                <vm-form-control colspan="5">
+                    <input type="text" class="form-control" ng-model="vm.profile.addrTxt" maxlength="300">
+                </vm-form-control>
+            </vm-form-group>
+            <vm-form-group>
+                <vm-form-label>{{ '회계연도 시작월' | translate }}</vm-form-label>
+                <vm-form-control>
+                    <vm-combo ng-model="vm.profile.fiscalFrMm" combo-data="vm.monthComboData"></vm-combo>
+                </vm-form-control>
+                <vm-form-label>{{ '개시일' | translate }}</vm-form-label>
+                <vm-form-control>
+                    <vm-datepicker ng-model="vm.profile.openDt" type="Date"></vm-datepicker>
+                </vm-form-control>
+                <vm-form-label>{{ '교구 단계' | translate }}</vm-form-label>
+                <vm-form-control>
+                    <vm-combo ng-model="vm.profile.parishLvTp" combo-data="vm.parishLvComboData"></vm-combo>
+                </vm-form-control>
+            </vm-form-group>
+            <vm-form-group>
+                <vm-form-label>{{ '소속 노회' | translate }}</vm-form-label>
+                <vm-form-control>
+                    <input type="text" class="form-control" ng-model="vm.profile.groupCd" maxlength="10" placeholder="{{ '그룹코드 (선택)' | translate }}">
+                </vm-form-control>
+                <vm-form-label>{{ '진행 상태' | translate }}</vm-form-label>
+                <vm-form-control>
+                    <input type="text" class="form-control" value="{{vm.onboardStNm(vm.profile.onboardSt)}}" ng-readonly="true">
+                </vm-form-control>
+                <vm-form-label></vm-form-label>
+                <vm-form-control></vm-form-control>
+            </vm-form-group>
+        </vm-form-title>
+    </div>
+
+    <!-- ===================== 2. 템플릿 선택 ===================== -->
+    <div ng-show="vm.step == 2">
+        <vm-form-title form-title="{{ '2. 교회 템플릿 복사 옵션' | translate }}">
+            <vm-form-group>
+                <vm-form-label>{{ '템플릿 회사' | translate }}</vm-form-label>
+                <vm-form-control>
+                    <input type="text" class="form-control" ng-model="vm.profile.tplCorpCd" maxlength="10" style="text-transform:uppercase">
+                </vm-form-control>
+                <vm-form-label>{{ '계정과목' | translate }}</vm-form-label>
+                <vm-form-control>
+                    <label class="checkbox-inline"><input type="checkbox" ng-model="vm.opt.copyAcctYn" ng-true-value="'1'" ng-false-value="'0'"> {{ '교회 표준 계정 템플릿' | translate }} ({{vm.denomNm}})</label>
+                </vm-form-control>
+                <vm-form-label>{{ '헌금 종류' | translate }}</vm-form-label>
+                <vm-form-control>
+                    <label class="checkbox-inline"><input type="checkbox" ng-model="vm.opt.copyOfferingYn" ng-true-value="'1'" ng-false-value="'0'"> {{ '교회 표준 헌금 코드' | translate }}</label>
+                </vm-form-control>
+            </vm-form-group>
+            <vm-form-group>
+                <vm-form-label>{{ '메뉴 세트' | translate }}</vm-form-label>
+                <vm-form-control>
+                    <label class="checkbox-inline"><input type="checkbox" ng-model="vm.opt.copyMenuYn" ng-true-value="'1'" ng-false-value="'0'"> {{ '교회 표준 메뉴 (교인·헌금·재정·영수증)' | translate }}</label>
+                </vm-form-control>
+                <vm-form-label>{{ '언어 리소스' | translate }}</vm-form-label>
+                <vm-form-control>
+                    <label class="checkbox-inline"><input type="checkbox" ng-model="vm.opt.copyLangYn" ng-true-value="'1'" ng-false-value="'0'"> ko-church ({{ '후원자→교인 등 용어 치환' | translate }})</label>
+                </vm-form-control>
+                <vm-form-label>{{ '예산 과목' | translate }}</vm-form-label>
+                <vm-form-control>
+                    <label class="checkbox-inline"><input type="checkbox" ng-model="vm.opt.copyBgtYn" ng-true-value="'1'" ng-false-value="'0'"> {{ '교회 표준 예산과목 복사' | translate }}</label>
+                </vm-form-control>
+            </vm-form-group>
+            <vm-form-group>
+                <vm-form-label>{{ '직분 코드' | translate }}</vm-form-label>
+                <vm-form-control>
+                    <span style="line-height:30px">{{ '장로·권사·집사·서리집사 (SYS_CODE CHM002 공유)' | translate }}</span>
+                </vm-form-control>
+                <vm-form-label>{{ '교구 구조' | translate }}</vm-form-label>
+                <vm-form-control>
+                    <label class="checkbox-inline"><input type="checkbox" ng-model="vm.opt.copyParishYn" ng-true-value="'1'" ng-false-value="'0'"> {{ '교구>구역>셀' | translate }} {{vm.profile.parishLvTp}}{{ '단계 템플릿 복사' | translate }}</label>
+                </vm-form-control>
+                <vm-form-label>{{ '예배 코드' | translate }}</vm-form-label>
+                <vm-form-control>
+                    <span style="line-height:30px">{{ '주일 1·2부, 수요, 금요, 새벽 (SYS_CODE CHM006 공유)' | translate }}</span>
+                </vm-form-control>
+            </vm-form-group>
+        </vm-form-title>
+    </div>
+
+    <!-- ===================== 3. 관리자·메뉴 ===================== -->
+    <div ng-show="vm.step == 3">
+        <vm-form-title form-title="{{ '3. 관리자 계정 · 메뉴' | translate }}">
+            <vm-form-group>
+                <vm-form-label require-mark>{{ '관리자 ID' | translate }}</vm-form-label>
+                <vm-form-control>
+                    <input type="text" class="form-control" ng-model="vm.admin.adminUserId" maxlength="20">
+                </vm-form-control>
+                <vm-form-label require-mark>{{ '관리자 이름' | translate }}</vm-form-label>
+                <vm-form-control>
+                    <input type="text" class="form-control" ng-model="vm.admin.adminUserNm" maxlength="50">
+                </vm-form-control>
+                <vm-form-label>{{ '이메일' | translate }}</vm-form-label>
+                <vm-form-control>
+                    <input type="text" class="form-control" ng-model="vm.admin.adminEmail" maxlength="100">
+                </vm-form-control>
+            </vm-form-group>
+            <vm-form-group>
+                <vm-form-label>{{ '메뉴 세트' | translate }}</vm-form-label>
+                <vm-form-control>
+                    <vm-combo ng-model="vm.admin.menuSetCd" combo-data="vm.menuSetComboData"></vm-combo>
+                </vm-form-control>
+                <vm-form-label></vm-form-label>
+                <vm-form-control colspan="3">
+                    <span class="text-muted" style="line-height:30px">{{ '※ 관리자 계정·메뉴 권한 생성은 표준 사용자등록·메뉴권한 서비스 재사용(후속). 초기 비밀번호는 관리자가 직접 설정합니다.' | translate }}</span>
+                </vm-form-control>
+            </vm-form-group>
+        </vm-form-title>
+    </div>
+
+    <!-- ===================== 4. 초기 데이터 미리보기 ===================== -->
+    <div ng-show="vm.step == 4">
+        <vm-grid vm="vm" control-name="flexPrev" vm-title="{{ '4. 복사될 항목 미리보기' | translate }}" is-read-only="true" allow-add-new="false" vm-height-resize="false" class="height-300" vm-filter="false">
+            <wj-flex-grid-column binding="itemNm" header="{{ '항목' | translate }}" width="200"></wj-flex-grid-column>
+            <wj-flex-grid-column binding="srcNm" header="{{ '원본' | translate }}" width="150"></wj-flex-grid-column>
+            <wj-flex-grid-column binding="cnt" header="{{ '건수' | translate }}" width="80" data-type="Number" format="n0" css-class="right"></wj-flex-grid-column>
+            <wj-flex-grid-column binding="copyYn" header="{{ '복사' | translate }}" width="60" data-map="[{t:'SYS_CODE', c:'SYS009'}]" css-class="center"></wj-flex-grid-column>
+            <wj-flex-grid-column binding="remarkTxt" header="{{ '비고' | translate }}" width="*"></wj-flex-grid-column>
+        </vm-grid>
+        <div class="text-muted m-t-5">{{ '※ 다른 교회의 데이터는 복사되지 않습니다. 템플릿 회사의 표준 코드만 복사됩니다.' | translate }}</div>
+    </div>
+
+    <!-- ===================== 5. 생성 완료 ===================== -->
+    <div ng-show="vm.step == 5">
+        <div class="panel panel-default">
+            <div class="panel-heading"><b>5. {{ '생성 실행' | translate }}</b></div>
+            <div class="panel-body" style="line-height:2">
+                <div>{{ '회사코드' | translate }} : <b>{{vm.profile.corpCd}}</b> / {{ '교회명' | translate }} : <b>{{vm.profile.churchNm}}</b> / {{ '교단' | translate }} : {{vm.denomNm}}</div>
+                <div>{{ '템플릿' | translate }} : {{vm.profile.tplCorpCd}} / {{ '관리자' | translate }} : {{vm.admin.adminUserId}} ({{vm.admin.adminUserNm}})</div>
+                <div ng-show="vm.result.message" class="text-primary"><b>{{vm.result.message}}</b></div>
+                <div ng-show="!vm.result.message"><button class="btn btn-primary" type="button" ng-click="vm.execute()">{{ '생성 실행' | translate }}</button></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="m-t-10">
+        <button class="btn" type="button" ng-click="vm.prev()" ng-disabled="vm.step <= 1">{{ '이전' | translate }}</button>
+        <button class="btn btn-primary" type="button" ng-click="vm.next()" ng-show="vm.step < 5">{{ '다음' | translate }} : {{vm.steps[vm.step]}}</button>
+        <button class="btn" type="button" ng-click="vm.saveProfile()" ng-show="vm.step <= 2">{{ '중간 저장' | translate }}</button>
+    </div>
+</div>

@@ -1,0 +1,59 @@
+<div ng-controller="ChurchGroupSearchController as vm" data-ng-init="vm.vmInit(menu)"><!-- 교회 ERP 노회·교단 다중 교회 조회 (SYS-06, REQ-SYS-F-006) -->
+    <vm-form-title title="{{ '조회조건' | translate }}">
+        <vm-form-group>
+            <vm-form-label require-mark>{{ '교회 그룹' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-combo option-first="choose" ng-model="vm.condData.groupCd" combo-data="vm.groupComboData"></vm-combo>
+            </vm-form-control>
+            <vm-form-label require-mark>{{ '기준연도' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-datepicker class="year" ng-model="vm.condData.baseYear"></vm-datepicker>
+            </vm-form-control>
+            <vm-form-label>{{ '지표' | translate }}</vm-form-label>
+            <vm-form-control>
+                <span style="line-height:30px">{{ '교인·헌금·결산 요약 (연간)' | translate }}</span>
+            </vm-form-control>
+        </vm-form-group>
+        <vm-form-group>
+            <vm-form-label></vm-form-label>
+            <vm-form-control colspan="5">
+                <button class="btn" type="button" ng-click="vm.summarize()">{{ '우리 교회 요약 집계' | translate }}</button>
+                <button class="btn" type="button" ng-click="vm.exportPdf()">{{ '취합 리포트 PDF' | translate }}</button>
+                <button class="btn" type="button" ng-click="vm.exportExcel()">{{ '엑셀' | translate }}</button>
+                <span class="text-muted m-l-10">{{ '그룹 조회 권한: 노회 사무국 계정 또는 소속 교회 · 교회별 상세(교인 개인정보)는 열람 불가, 집계값만 표시' | translate }}</span>
+            </vm-form-control>
+        </vm-form-group>
+        <vm-form-group>
+            <vm-form-label>{{ '현황' | translate }}</vm-form-label>
+            <vm-form-control colspan="5">
+                <span>{{ '소속 교회' | translate }} <b>{{vm.summary.churchCnt | number}}</b>개 &nbsp;|&nbsp;
+                    {{ '재적 교인 합계' | translate }} <b class="text-primary">{{vm.summary.memberSum | number}}</b>명 &nbsp;|&nbsp;
+                    {{ '연간 헌금 합계' | translate }} <b class="text-primary">{{vm.summary.offeringSum | number}}</b>원 &nbsp;|&nbsp;
+                    {{ '결산 제출' | translate }} <b>{{vm.summary.submitCnt | number}}/{{vm.summary.churchCnt | number}}</b> 교회
+                    (<span class="text-danger">{{ '미제출' | translate }} {{vm.summary.churchCnt - vm.summary.submitCnt | number}}</span>)
+                    <span ng-show="vm.summary.noSummaryCnt"> &nbsp;|&nbsp; {{ '요약 미집계' | translate }} {{vm.summary.noSummaryCnt | number}}</span></span>
+            </vm-form-control>
+        </vm-form-group>
+    </vm-form-title>
+
+    <div class="row">
+        <div class="col-md-12">
+            <vm-grid vm="vm" control-name="flex" vm-title="{{ '교회별 요약' | translate }} {{vm.summary.groupNm ? '— ' + vm.summary.groupNm : ''}}" is-read-only="true" allow-add-new="false">
+                <wj-flex-grid-column binding="corpCd" header="{{ '회사코드' | translate }}" width="100"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="churchNm" header="{{ '교회명' | translate }}" width="150"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="seniorPastorNm" header="{{ '담임목사' | translate }}" width="90"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="memberCnt" header="{{ '재적' | translate }}" width="80" data-type="Number" format="n0" css-class="right" aggregate="Sum"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="attendAvgCnt" header="{{ '출석(평균)' | translate }}" width="90" data-type="Number" format="n0" css-class="right" aggregate="Sum"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="offeringAmt" header="{{ '연간 헌금' | translate }}" width="140" data-type="Number" format="n0" css-class="right" aggregate="Sum"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="prevOfferingAmt" header="{{ '전년 헌금' | translate }}" width="140" data-type="Number" format="n0" css-class="right" vm-is-col-pick="true" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="changeRate" header="{{ '전년 대비(%)' | translate }}" width="100" data-type="Number" format="n1" css-class="right"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="settleSubmitYn" header="{{ '결산 제출' | translate }}" width="80" data-map="[{t:'SYS_CODE', c:'SYS009'}]" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="receiptCnt" header="{{ '영수증 발급' | translate }}" width="90" data-type="Number" format="n0" css-class="right" aggregate="Sum"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="cmsUseYn" header="{{ 'CMS 사용' | translate }}" width="80" data-map="[{t:'SYS_CODE', c:'SYS009'}]" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="lastLoginDt" header="{{ '최근 접속' | translate }}" width="96" data-type="Date" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="summaryDatetime" header="{{ '집계 일시' | translate }}" width="140" data-type="Date" format="{{gettextCatalog.getString('datetime')}}" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="denomTp" header="{{ '교단' | translate }}" width="90" data-map="[{t:'SYS_CODE', c:'CHM025'}]" css-class="center" vm-is-col-pick="true" visible="false"></wj-flex-grid-column>
+            </vm-grid>
+        </div>
+    </div>
+</div>
