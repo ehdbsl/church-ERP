@@ -1,0 +1,90 @@
+<div class="parish-reg" ng-controller="ParishRegController as vm" ng-init="vm.vmInit(menu)"><!-- 교회 ERP 교구·구역·셀 편성 (REQ-ORG-F-001) : basic/class-mgm/classification-hierarchy-reg 트리 패턴 -->
+    <style>
+        .parish-reg .vm-tree .tree-root > .angular-ui-tree-handle { display: none; }
+    </style>
+    <vm-form-title title="{{ '조회조건' | translate }}">
+        <vm-form-group>
+            <vm-form-label>{{ '사용여부' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-combo option-first="all" table-id="SYS_CODE" code="SYS009" ng-model="vm.condData.useYn"></vm-combo>
+            </vm-form-control>
+            <vm-form-label>{{ '교인명' | translate }}</vm-form-label>
+            <vm-form-control>
+                <input type="text" class="form-control" ng-model="vm.condData.custNm" ng-keydown="$event.keyCode == 13 && vm.queryMember()">
+            </vm-form-control>
+            <vm-form-label></vm-form-label>
+            <vm-form-control>
+                <label class="checkbox-inline"><input type="checkbox" ng-model="vm.condData.unassignedYn" ng-true-value="'1'" ng-false-value="'0'" ng-change="vm.queryMember()"> {{ '미배정 교인만' | translate }}</label>
+            </vm-form-control>
+        </vm-form-group>
+    </vm-form-title>
+
+    <div class="row">
+        <!-- 좌 : 교구 트리 -->
+        <div class="col-md-4">
+            <vm-tree vm="vm" vm-title="{{ '교구·구역·셀' | translate }}" vm-filter-label="{{ '교구명' | translate }}"
+                     tree-config="vm.tree" tree-data="vm.treeData" is-read-only="false" btn-add-delete="true"
+                     vm-tree-form-id="treeForm" vm-tree-form-read-only="false"></vm-tree>
+        </div>
+
+        <!-- 우 : 노드 정보 + 소속 교인 -->
+        <div class="col-md-8" vm-height-resize>
+            <vm-form-title vm-tree-form-id="treeForm" form-title="{{ '교구 정보' | translate }}">
+                <vm-form-group>
+                    <vm-form-label require-mark>{{ '교구코드' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <input type="text" class="form-control" maxlength="10" ng-model="vm.treeFormData.parishCd" ng-readonly="!vm.treeFormData.isNewNode">
+                    </vm-form-control>
+                    <vm-form-label require-mark>{{ '교구명' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <input type="text" class="form-control" maxlength="100" ng-model="vm.treeFormData.parishNm">
+                    </vm-form-control>
+                </vm-form-group>
+                <vm-form-group>
+                    <vm-form-label>{{ '교구장(교인)' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <vm-popup vm="vm" popup-name="custSearchPopup" code-model="vm.treeFormData.leaderCustCd" name-model="vm.treeFormData.leaderCustNm" popup-model="{chkCustTp: ['41']}"></vm-popup>
+                    </vm-form-control>
+                    <vm-form-label>{{ '담당 교역자' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <vm-popup vm="vm" popup-name="empSearchPopup" code-model="vm.treeFormData.pastorEmpNo" name-model="vm.treeFormData.pastorEmpNm"></vm-popup>
+                    </vm-form-control>
+                </vm-form-group>
+                <vm-form-group>
+                    <vm-form-label>{{ '레벨' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <vm-combo table-id="SYS_CODE" code="CHM009" ng-model="vm.treeFormData.parishLv"></vm-combo>
+                    </vm-form-control>
+                    <vm-form-label require-mark>{{ '사용여부' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <vm-combo table-id="SYS_CODE" code="SYS009" ng-model="vm.treeFormData.useYn"></vm-combo>
+                    </vm-form-control>
+                </vm-form-group>
+                <vm-form-group>
+                    <vm-form-label>{{ '비고' | translate }}</vm-form-label>
+                    <vm-form-control colspan="3">
+                        <input type="text" class="form-control" maxlength="500" ng-model="vm.treeFormData.remarkTxt">
+                    </vm-form-control>
+                </vm-form-group>
+            </vm-form-title>
+
+            <div class="m-t-10">
+                <div class="btn-group pull-right m-b-5">
+                    <vm-combo class="width-250 pull-left m-r-5" option-first="choose" table-id="CHM_PARISH" ng-model="vm.moveTo.parishCd" combo-data="vm.parishComboData"></vm-combo>
+                    <button class="btn btn-primary" type="button" ng-click="vm.moveMember()">{{ '선택 교인 이동' | translate }}</button>
+                </div>
+                <vm-grid vm="vm" control-name="flexMem" vm-title="{{ '소속 교인 (하위 포함)' | translate }}" is-read-only="false" allow-add-new="false" vm-height-resize="false" class="height-350">
+                    <wj-flex-grid-column binding="chk" header="{{ '선택' | translate }}" width="50" data-type="Boolean" input-type="Checkbox" css-class="center"></wj-flex-grid-column>
+                    <wj-flex-grid-column binding="custCd" header="{{ '교인코드' | translate }}" width="100" vm-readonly="true"></wj-flex-grid-column>
+                    <wj-flex-grid-column binding="custNm" header="{{ '성명' | translate }}" width="100" vm-readonly="true"></wj-flex-grid-column>
+                    <wj-flex-grid-column binding="positionNm" header="{{ '직분' | translate }}" width="90" css-class="center" vm-readonly="true"></wj-flex-grid-column>
+                    <wj-flex-grid-column binding="parishNm" header="{{ '현재 소속' | translate }}" width="140" vm-readonly="true"></wj-flex-grid-column>
+                    <wj-flex-grid-column binding="age" header="{{ '나이' | translate }}" width="60" data-type="Number" format="n0" vm-readonly="true"></wj-flex-grid-column>
+                    <wj-flex-grid-column binding="memberStNm" header="{{ '교인상태' | translate }}" width="90" css-class="center" vm-readonly="true"></wj-flex-grid-column>
+                    <wj-flex-grid-column binding="lastAttendDt" header="{{ '최근출석' | translate }}" width="96" data-type="Date" css-class="center" vm-readonly="true"></wj-flex-grid-column>
+                    <wj-flex-grid-column binding="hoMobilNo" header="{{ '휴대폰' | translate }}" width="120" vm-readonly="true"></wj-flex-grid-column>
+                </vm-grid>
+            </div>
+        </div>
+    </div>
+</div>

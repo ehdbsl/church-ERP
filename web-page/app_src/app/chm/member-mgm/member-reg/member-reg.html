@@ -1,0 +1,311 @@
+<div ng-controller="MemberRegController as vm" data-ng-init="vm.vmInit(menu)"><!-- 교회 ERP 교인 등록 : fim/spns-mgm/sponsor-reg 확장 (REQ-MBR-F-001/002/003/005) -->
+    <vm-form-title>
+        <vm-form-group>
+            <vm-form-label require-mark>{{ '교인코드' | translate }}</vm-form-label>
+            <vm-form-control>
+                <input type="text" class="form-control width-200" ng-model="vm.condData.custCd" maxlength="10" ng-keydown="$event.keyCode == 13 && vm.query()"/>
+                <button class="btn btn-icon" type="button" ng-click="vm.openMemberSearch()">{{ '교인조회 바로가기' | translate }}</button>
+            </vm-form-control>
+        </vm-form-group>
+    </vm-form-title>
+
+    <div class="row">
+        <div class="col-md-12">
+            <!-- 폼 바인딩용 hidden 그리드 : 거래처 + 후원자 + 교인확장 -->
+            <vm-grid vm="vm" control-name="flex" vm-grid-form-id="flexForm" class="hidden" vm-grid-form-read-only="false">
+                <!-- 후원자(CMM_CUST_SPONSOR) -->
+                <wj-flex-grid-column binding="corpCd" header="{{ '회사코드' | translate }}" visible="false" default-value="{{vmerp.corpCd()}}"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="custCd" header="{{ '교인코드' | translate }}" visible="false" vm-required></wj-flex-grid-column>
+                <wj-flex-grid-column binding="sponsorTp" header="{{ '후원자구분' | translate }}" visible="false" vm-required></wj-flex-grid-column>
+                <wj-flex-grid-column binding="noneProfitCorpTp" header="{{ '비영리법인구분' | translate }}" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="unsignedYn" header="{{ '무기명여부' | translate }}" visible="false" vm-required></wj-flex-grid-column>
+                <wj-flex-grid-column binding="sexTp2" header="{{ '성별구분' | translate }}" visible="false" vm-required></wj-flex-grid-column>
+                <wj-flex-grid-column binding="refereeNm" header="{{ '추천인' | translate }}" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="partyCeoNm" header="{{ '단체대표자명' | translate }}" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="fundRaiserTp" header="{{ '모금(자)기관구분' | translate }}" visible="false" vm-required></wj-flex-grid-column>
+                <wj-flex-grid-column binding="donationPartyTp" header="{{ '기부금단체구분' | translate }}" visible="false" vm-required></wj-flex-grid-column>
+                <wj-flex-grid-column binding="sponsorYn" header="{{ '후원자여부' | translate }}" visible="false" vm-required></wj-flex-grid-column>
+                <wj-flex-grid-column binding="volunteerYn" header="{{ '봉사자여부' | translate }}" visible="false" vm-required></wj-flex-grid-column>
+                <wj-flex-grid-column binding="regDt" header="{{ '등록일자' | translate }}" visible="false" data-type="Date"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="dropOutYn" header="{{ '탈퇴여부' | translate }}" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="dropOutDt" header="{{ '탈퇴일자' | translate }}" visible="false" data-type="Date"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="insertUserNm" header="{{ '등록자ID' | translate }}" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="insertDatetime" header="{{ '등록일시' | translate }}" data-type="Date" format="{{gettextCatalog.getString('datetime')}}" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="updateUserNm" header="{{ '수정자ID' | translate }}" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="updateDatetime" header="{{ '수정일시' | translate }}" data-type="Date" format="{{gettextCatalog.getString('datetime')}}" visible="false"></wj-flex-grid-column>
+                <!-- 거래처(CMM_CUST) -->
+                <wj-flex-grid-column binding="custNm" header="{{ '교인명' | translate }}" visible="false" vm-required></wj-flex-grid-column>
+                <wj-flex-grid-column binding="firmNm" header="{{ '상호' | translate }}" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="bizregNoTp" header="{{ '사업자번호구분' | translate }}" visible="false" vm-required></wj-flex-grid-column>
+                <wj-flex-grid-column binding="bizregNo" header="{{ '주민등록번호' | translate }}" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="hoTelNo" header="{{ '전화번호' | translate }}" vm-mask="tel" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="hoFaxNo" header="{{ '팩스번호' | translate }}" vm-mask="tel" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="hoMobilNo" header="{{ '휴대폰' | translate }}" vm-mask="tel" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="hoEmailId" header="{{ '이메일' | translate }}" vm-mask="email" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="hoPostNo" header="{{ '우편번호' | translate }}" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="hoAddrH" header="{{ '주소' | translate }}" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="hoAddrD" header="{{ '주소상세' | translate }}" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="remarkTxt" header="{{ '비고' | translate }}" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="custTp" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="custDiv" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="custKd" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="creditSt" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="creditTp" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="trSt" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="taxTp" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="useYn" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="regTp" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="useStTp" visible="false"></wj-flex-grid-column>
+                <!-- 교인 확장(CHM_MEMBER_EXT) -->
+                <wj-flex-grid-column binding="parishCd" header="{{ '교구' | translate }}" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="parishNm" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="positionCd" header="{{ '직분' | translate }}" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="memberSt" header="{{ '교인상태' | translate }}" visible="false" vm-required></wj-flex-grid-column>
+                <wj-flex-grid-column binding="entryDt" header="{{ '교회등록일' | translate }}" visible="false" data-type="Date"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="baptismDt" header="{{ '세례일' | translate }}" visible="false" data-type="Date"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="confirmDt" header="{{ '입교일' | translate }}" visible="false" data-type="Date"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="birthDt" header="{{ '생년월일' | translate }}" visible="false" data-type="Date"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="pastorEmpNo" header="{{ '담당교역자' | translate }}" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="pastorEmpNm" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="familyId" header="{{ '세대ID' | translate }}" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="familyRelTp" header="{{ '세대주관계' | translate }}" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="headYn" header="{{ '세대주' | translate }}" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="newcomerStep" header="{{ '새가족단계' | translate }}" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="introducerCustCd" header="{{ '인도자' | translate }}" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="recvAgreeYn" header="{{ '수신동의' | translate }}" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="adAgreeYn" header="{{ '광고성동의' | translate }}" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="agreeDt" header="{{ '동의일' | translate }}" visible="false" data-type="Date"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="dropOutTp" header="{{ '탈퇴사유' | translate }}" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="photoFileId" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="memberRemarkTxt" header="{{ '교회비고' | translate }}" visible="false"></wj-flex-grid-column>
+            </vm-grid>
+        </div>
+    </div>
+
+    <ul class="nav nav-tabs">
+        <li class="active"><a data-target="#{{::vm.name}}-tab-1" data-toggle="tab">{{ '기본정보' | translate }}</a></li>
+        <li class=""><a data-target="#{{::vm.name}}-tab-2" data-toggle="tab">{{ '교회정보' | translate }}</a></li>
+        <li class=""><a data-target="#{{::vm.name}}-tab-3" data-toggle="tab">{{ '가족(세대)' | translate }}</a></li>
+        <li class=""><a data-target="#{{::vm.name}}-tab-4" data-toggle="tab">{{ '직분이력' | translate }}</a></li>
+    </ul>
+    <div class="tab-content">
+        <!-- ===================== 기본정보 (sponsor-reg 기본정보 축약) ===================== -->
+        <div class="tab-pane fade in active" id="{{::vm.name}}-tab-1">
+            <vm-form-title header-class="hidden" vm-grid-form-id="flexForm">
+                <vm-form-sub-title><i class="fa fa-circle"></i> {{ '기본정보' | translate }}</vm-form-sub-title>
+                <vm-form-group>
+                    <vm-form-label require-mark>{{ '교인코드' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <input type="text" class="form-control width-100" ng-model="vm.flexFormData.custCd" maxlength="10" ng-readonly="vm.flex.collectionView.itemsAdded.indexOf(vm.flex.collectionView.currentItem) < 0" ng-change="vm.removeSpaceCustCd()"/>
+                        <button class="btn" type="button" ng-click="vm.autoGetCustCd()" ng-disabled="vm.flex.collectionView.itemsAdded.indexOf(vm.flex.collectionView.currentItem) < 0">{{ '자동채번' | translate }}</button>
+                    </vm-form-control>
+                    <vm-form-label require-mark>{{ '교인명' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <input type="text" class="form-control" ng-model="vm.flexFormData.custNm" maxlength="50"/>
+                    </vm-form-control>
+                    <vm-form-label require-mark>{{ '성별' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <vm-combo option-first="choose" table-id="SYS_CODE" code="SFI024" ng-model="vm.flexFormData.sexTp2"></vm-combo>
+                    </vm-form-control>
+                </vm-form-group>
+                <vm-form-group>
+                    <vm-form-label>{{ '주민등록번호' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <vm-combo class="width-100 pull-left m-r-5" option-first="choose" table-id="SYS_CODE" code="CMM044" ng-model="vm.flexFormData.bizregNoTp" combo-data="vm.bizregNoTpComboData"></vm-combo>
+                        <input type="text" class="form-control width-120 pull-left" ng-model="vm.flexFormData.bizregNo" ng-blur="vm.setInfo(vm.flexFormData.bizregNo)" vm-inputmask="jumin"/>
+                    </vm-form-control>
+                    <vm-form-label>{{ '생년월일' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <vm-datepicker ng-model="vm.flexFormData.birthDt" type="Date"></vm-datepicker>
+                    </vm-form-control>
+                    <vm-form-label require-mark>{{ '휴대폰' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <input type="text" class="form-control" ng-model="vm.flexFormData.hoMobilNo" vm-inputmask="tel"/>
+                    </vm-form-control>
+                </vm-form-group>
+                <vm-form-group>
+                    <vm-form-label>{{ '이메일' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <input type="text" class="form-control" ng-model="vm.flexFormData.hoEmailId" maxlength="100"/>
+                    </vm-form-control>
+                    <vm-form-label>{{ '전화번호' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <input type="text" class="form-control" ng-model="vm.flexFormData.hoTelNo" vm-inputmask="tel"/>
+                    </vm-form-control>
+                    <vm-form-label>{{ '등록일자' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <vm-datepicker ng-model="vm.flexFormData.regDt" type="Date" ng-readonly="true"></vm-datepicker>
+                    </vm-form-control>
+                </vm-form-group>
+                <vm-form-group>
+                    <vm-form-label>{{ '주소' | translate }}</vm-form-label>
+                    <vm-form-control colspan="5">
+                        <div class="display-flex">
+                            <input type="text" class="form-control width-80 m-r-5" ng-model="vm.flexFormData.hoPostNo" maxlength="6" ng-readonly="true"/>
+                            <button class="btn m-r-5" type="button" ng-click="vm.searchAddr()">{{ '우편번호' | translate }}</button>
+                            <input type="text" class="form-control m-r-5" ng-model="vm.flexFormData.hoAddrH" maxlength="200" ng-readonly="true"/>
+                            <input type="text" class="form-control" ng-model="vm.flexFormData.hoAddrD" maxlength="200"/>
+                        </div>
+                    </vm-form-control>
+                </vm-form-group>
+                <vm-form-group>
+                    <vm-form-label>{{ '비고' | translate }}</vm-form-label>
+                    <vm-form-control colspan="5">
+                        <input type="text" class="form-control" ng-model="vm.flexFormData.remarkTxt" maxlength="300"/>
+                    </vm-form-control>
+                </vm-form-group>
+                <vm-form-group>
+                    <vm-form-label>{{ '등록자/등록일시' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <div class="display-flex">
+                            <input type="text" class="form-control width-100 m-r-5" value="{{vm.flexFormData.insertUserNm}}" ng-readonly="true">
+                            <input type="text" class="form-control" value="{{vm.flexFormData.insertDatetime | date:gettextCatalog.getString('datetime')}}" ng-readonly="true">
+                        </div>
+                    </vm-form-control>
+                    <vm-form-label>{{ '수정자/수정일시' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <div class="display-flex">
+                            <input type="text" class="form-control width-100 m-r-5" value="{{vm.flexFormData.updateUserNm}}" ng-readonly="true">
+                            <input type="text" class="form-control" value="{{vm.flexFormData.updateDatetime | date:gettextCatalog.getString('datetime')}}" ng-readonly="true">
+                        </div>
+                    </vm-form-control>
+                    <vm-form-label></vm-form-label>
+                    <vm-form-control></vm-form-control>
+                </vm-form-group>
+            </vm-form-title>
+        </div>
+
+        <!-- ===================== 교회정보 (CHM_MEMBER_EXT) ===================== -->
+        <div class="tab-pane fade" id="{{::vm.name}}-tab-2">
+            <vm-form-title header-class="hidden" vm-grid-form-id="flexForm">
+                <vm-form-sub-title><i class="fa fa-circle"></i> {{ '교회정보' | translate }}</vm-form-sub-title>
+                <vm-form-group>
+                    <vm-form-label require-mark>{{ '교구·구역·셀' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <vm-combo option-first="choose" table-id="CHM_PARISH" ng-model="vm.flexFormData.parishCd"></vm-combo>
+                    </vm-form-control>
+                    <vm-form-label>{{ '직분' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <vm-combo option-first="choose" table-id="SYS_CODE" code="CHM002" ng-model="vm.flexFormData.positionCd"></vm-combo>
+                    </vm-form-control>
+                    <vm-form-label require-mark>{{ '교인상태' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <vm-combo option-first="choose" table-id="SYS_CODE" code="CHM003" ng-model="vm.flexFormData.memberSt" ng-change="vm.changeMemberSt()"></vm-combo>
+                    </vm-form-control>
+                </vm-form-group>
+                <vm-form-group>
+                    <vm-form-label>{{ '담당 교역자' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <vm-popup vm="vm" popup-name="empSearchPopup" code-model="vm.flexFormData.pastorEmpNo" name-model="vm.flexFormData.pastorEmpNm"></vm-popup>
+                    </vm-form-control>
+                    <vm-form-label>{{ '교회등록일' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <vm-datepicker ng-model="vm.flexFormData.entryDt" type="Date"></vm-datepicker>
+                    </vm-form-control>
+                    <vm-form-label>{{ '탈퇴사유' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <vm-combo option-first="choose" table-id="SYS_CODE" code="CHM010" ng-model="vm.flexFormData.dropOutTp" ng-disabled="!vm.isDropOut()"></vm-combo>
+                    </vm-form-control>
+                </vm-form-group>
+                <vm-form-group>
+                    <vm-form-label>{{ '세례일' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <vm-datepicker ng-model="vm.flexFormData.baptismDt" type="Date"></vm-datepicker>
+                    </vm-form-control>
+                    <vm-form-label>{{ '입교일' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <vm-datepicker ng-model="vm.flexFormData.confirmDt" type="Date"></vm-datepicker>
+                    </vm-form-control>
+                    <vm-form-label>{{ '탈퇴일자' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <vm-datepicker ng-model="vm.flexFormData.dropOutDt" type="Date" ng-readonly="!vm.isDropOut()"></vm-datepicker>
+                    </vm-form-control>
+                </vm-form-group>
+                <vm-form-group>
+                    <vm-form-label>{{ '새가족 단계' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <vm-combo option-first="choose" table-id="SYS_CODE" code="CHM005" ng-model="vm.flexFormData.newcomerStep"></vm-combo>
+                    </vm-form-control>
+                    <vm-form-label>{{ '인도자' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <vm-popup vm="vm" popup-name="custSearchPopup" code-model="vm.flexFormData.introducerCustCd" popup-model="{chkCustTp: ['41']}"></vm-popup>
+                    </vm-form-control>
+                    <vm-form-label></vm-form-label>
+                    <vm-form-control>
+                        <button class="btn btn-primary" type="button" ng-click="vm.convertToMember()" ng-show="vm.flexFormData.memberSt == '10'">{{ '정식교인 전환' | translate }}</button>
+                    </vm-form-control>
+                </vm-form-group>
+                <vm-form-group>
+                    <vm-form-label>{{ '세대ID' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <vm-popup vm="vm" popup-name="custSearchPopup" code-model="vm.flexFormData.familyId" popup-model="{chkCustTp: ['41']}"></vm-popup>
+                    </vm-form-control>
+                    <vm-form-label>{{ '세대주 관계' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <vm-combo option-first="choose" table-id="SYS_CODE" code="CHM004" ng-model="vm.flexFormData.familyRelTp"></vm-combo>
+                    </vm-form-control>
+                    <vm-form-label>{{ '세대주 여부' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <vm-combo table-id="SYS_CODE" code="SYS009" ng-model="vm.flexFormData.headYn"></vm-combo>
+                    </vm-form-control>
+                </vm-form-group>
+                <vm-form-group>
+                    <vm-form-label>{{ '알림톡·SMS 수신' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <vm-combo table-id="SYS_CODE" code="SYS009" ng-model="vm.flexFormData.recvAgreeYn"></vm-combo>
+                    </vm-form-control>
+                    <vm-form-label>{{ '광고성 수신' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <vm-combo table-id="SYS_CODE" code="SYS009" ng-model="vm.flexFormData.adAgreeYn"></vm-combo>
+                    </vm-form-control>
+                    <vm-form-label>{{ '동의일' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <vm-datepicker ng-model="vm.flexFormData.agreeDt" type="Date"></vm-datepicker>
+                    </vm-form-control>
+                </vm-form-group>
+                <vm-form-group>
+                    <vm-form-label>{{ '교회 비고' | translate }}</vm-form-label>
+                    <vm-form-control colspan="5">
+                        <input type="text" class="form-control" ng-model="vm.flexFormData.memberRemarkTxt" maxlength="500"/>
+                    </vm-form-control>
+                </vm-form-group>
+            </vm-form-title>
+        </div>
+
+        <!-- ===================== 가족(세대) : 조회 전용 ===================== -->
+        <div class="tab-pane fade" id="{{::vm.name}}-tab-3">
+            <vm-grid vm="vm" control-name="flexFam" vm-title="{{ '가족(세대) - 세대ID 기준 합산' | translate }}" is-read-only="true" allow-add-new="false" vm-height-resize="false" class="height-300">
+                <wj-flex-grid-column binding="familyRelNm" header="{{ '관계' | translate }}" width="90" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="custCd" header="{{ '교인코드' | translate }}" width="100"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="custNm" header="{{ '성명' | translate }}" width="100"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="birthDt" header="{{ '생년월일' | translate }}" width="96" data-type="Date" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="positionNm" header="{{ '직분' | translate }}" width="80" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="memberSt" header="{{ '교인상태' | translate }}" width="90" data-map="[{t:'SYS_CODE', c:'CHM003'}]" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="headYn" header="{{ '세대주' | translate }}" width="70" data-map="[{t:'SYS_CODE', c:'SYS009'}]" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="hoMobilNo" header="{{ '휴대폰' | translate }}" width="120"></wj-flex-grid-column>
+            </vm-grid>
+        </div>
+
+        <!-- ===================== 직분 이력 (CHM_POSITION_HIST) ===================== -->
+        <div class="tab-pane fade" id="{{::vm.name}}-tab-4">
+            <div class="btn-group pull-right m-b-5">
+                <button class="btn" type="button" ng-click="vm.addPosRow()">{{ '이력 추가' | translate }}</button>
+                <button class="btn" type="button" ng-click="vm.deletePosRow()">{{ '이력 삭제' | translate }}</button>
+            </div>
+            <vm-grid vm="vm" control-name="flexPos" vm-title="{{ '직분 임명·변경 이력' | translate }}" is-read-only="false" vm-height-resize="false" class="height-300">
+                <wj-flex-grid-column binding="corpCd" visible="false" default-value="{{vmerp.corpCd()}}"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="custCd" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="histSeq" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="positionCd" header="{{ '직분' | translate }}" width="110" data-map="[{t:'SYS_CODE', c:'CHM002'}]" css-class="center" vm-required></wj-flex-grid-column>
+                <wj-flex-grid-column binding="appointTp" header="{{ '임명구분' | translate }}" width="100" data-map="[{t:'SYS_CODE', c:'CHM011'}]" css-class="center" vm-required></wj-flex-grid-column>
+                <wj-flex-grid-column binding="frDt" header="{{ '임명일' | translate }}" width="96" data-type="Date" css-class="center" vm-required></wj-flex-grid-column>
+                <wj-flex-grid-column binding="toDt" header="{{ '종료일' | translate }}" width="96" data-type="Date" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="currentYn" header="{{ '현재' | translate }}" width="60" data-map="[{t:'SYS_CODE', c:'SYS009'}]" css-class="center" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="basisTxt" header="{{ '임명 근거' | translate }}" width="220" vm-maxlength="300"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="remarkTxt" header="{{ '비고' | translate }}" width="200" vm-maxlength="500"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="insertUserNm" header="{{ '등록자' | translate }}" width="100" vm-is-col-pick="true" visible="false" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="insertDatetime" header="{{ '등록일시' | translate }}" width="150" data-type="Date" format="{{gettextCatalog.getString('datetime')}}" vm-is-col-pick="true" visible="false" vm-readonly="true"></wj-flex-grid-column>
+            </vm-grid>
+        </div>
+    </div>
+</div>
