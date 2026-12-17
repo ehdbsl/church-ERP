@@ -1,0 +1,242 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.vmerp.business.chm.member_mgm.member_reg.MemberRegMapper">
+
+	<!-- 교인 1건 : 후원자등록(SponsorRegMapper.selectCmmCustSponsor) + CHM_MEMBER_EXT -->
+	<select id="selectMember" resultType="erpmap">
+	/* com.vmerp.business.chm.member_mgm.member_reg.MemberRegMapper.xml | selectMember */
+    SELECT A.CORP_CD               /* 회사코드 */
+         , A.CUST_CD               /* 교인코드(거래처코드) */
+         , A.SPONSOR_TP            /* 후원자구분 */
+         , A.NONE_PROFIT_CORP_TP   /* 비영리법인구분 */
+         , A.UNSIGNED_YN           /* 무기명여부 */
+         , A.SEX_TP2               /* 성별구분2 */
+         , A.REFEREE_NM            /* 추천인 */
+         , A.PARTY_CEO_NM          /* 단체대표자명 */
+         , A.FUND_RAISER_TP        /* 모금기관구분 */
+         , A.DONATION_PARTY_TP     /* 기부금단체구분 */
+         , A.SPONSOR_YN            /* 후원자여부 */
+         , A.VOLUNTEER_YN          /* 봉사자여부 */
+         , A.REG_DT                /* 등록일자 */
+         , A.DROP_OUT_YN           /* 탈퇴여부 */
+         , A.DROP_OUT_DT           /* 탈퇴일자 */
+         , COALESCE((SELECT USER_NM FROM SYS_USER C WHERE C.USER_ID = A.INSERT_USER_ID AND C.CORP_CD = A.CORP_CD),A.INSERT_USER_ID) AS INSERT_USER_NM
+         , A.INSERT_DATETIME
+         , COALESCE((SELECT USER_NM FROM SYS_USER C WHERE C.USER_ID = A.UPDATE_USER_ID AND C.CORP_CD = A.CORP_CD),A.UPDATE_USER_ID) AS UPDATE_USER_NM
+         , A.UPDATE_DATETIME
+         , B.CUST_NM               /* 교인명(거래처명) */
+         , B.FIRM_NM               /* 상호 */
+         , B.BIZREG_NO_TP          /* 사업자번호구분(1:주민번호) */
+         , CRYPTO_AES256.DEC_AES(B.BIZREG_NO) AS BIZREG_NO     /* 주민등록번호 */
+         , B.HO_POST_NO            /* 우편번호 */
+         , B.HO_ADDR_H             /* 주소 */
+         , B.HO_ADDR_D             /* 주소상세 */
+         , B.HO_TEL_NO             /* 전화번호 */
+         , B.HO_MOBIL_NO           /* 휴대폰 */
+         , B.HO_FAX_NO
+         , B.HO_EMAIL_ID           /* 이메일 */
+         , B.REMARK_TXT            /* 비고(거래처) */
+         , B.CUST_TP
+         , B.CUST_DIV
+         , B.CUST_KD
+         , B.CREDIT_ST
+         , B.CREDIT_TP
+         , B.TR_ST
+         , B.TAX_TP
+         , B.USE_YN
+         , B.REG_TP
+         , B.USE_ST_TP
+         /* ---- 교회 확장 ---- */
+         , E.PARISH_CD             /* 소속 교구·구역·셀 */
+         , (SELECT P.PARISH_NM FROM CHM_PARISH P WHERE P.CORP_CD = E.CORP_CD AND P.PARISH_CD = E.PARISH_CD) AS PARISH_NM
+         , E.POSITION_CD           /* 직분 */
+         , COALESCE(E.MEMBER_ST, '20') AS MEMBER_ST   /* 교인상태 */
+         , E.ENTRY_DT              /* 교회 등록일 */
+         , E.BAPTISM_DT            /* 세례일 */
+         , E.CONFIRM_DT            /* 입교일 */
+         , E.BIRTH_DT              /* 생년월일 */
+         , E.PASTOR_EMP_NO         /* 담당 교역자 */
+         , (SELECT M.EMP_NM FROM CMM_EMP M WHERE M.CORP_CD = E.CORP_CD AND M.EMP_NO = E.PASTOR_EMP_NO) AS PASTOR_EMP_NM
+         , E.FAMILY_ID             /* 세대ID */
+         , E.FAMILY_REL_TP         /* 세대주와의 관계 */
+         , COALESCE(E.HEAD_YN, '0') AS HEAD_YN
+         , E.NEWCOMER_STEP         /* 새가족 단계 */
+         , E.INTRODUCER_CUST_CD    /* 인도자 */
+         , COALESCE(E.RECV_AGREE_YN, '1') AS RECV_AGREE_YN
+         , COALESCE(E.AD_AGREE_YN, '0') AS AD_AGREE_YN
+         , E.AGREE_DT
+         , E.DROP_OUT_TP           /* 탈퇴사유 */
+         , E.PHOTO_FILE_ID
+         , E.REMARK_TXT AS MEMBER_REMARK_TXT
+      FROM CMM_CUST_SPONSOR A
+           INNER JOIN CMM_CUST B
+                   ON A.CORP_CD = B.CORP_CD
+                  AND A.CUST_CD = B.CUST_CD
+                  AND B.CUST_DIV = '41'
+           LEFT OUTER JOIN CHM_MEMBER_EXT E
+                   ON A.CORP_CD = E.CORP_CD
+                  AND A.CUST_CD = E.CUST_CD
+     WHERE A.CORP_CD = #{corpCd}
+       AND A.CUST_CD = #{custCd}
+	</select>
+
+	<select id="selectMemberExtCheck" resultType="map">
+	/* MemberRegMapper.xml | selectMemberExtCheck */
+    SELECT E.CUST_CD
+      FROM CHM_MEMBER_EXT E
+     WHERE E.CORP_CD = #{corpCd}
+       AND E.CUST_CD = #{custCd}
+	</select>
+
+	<!-- 가족(세대) : 같은 FAMILY_ID (FAMILY_ID 없으면 본인만) -->
+	<select id="selectFamilyList" resultType="erpmap">
+	/* MemberRegMapper.xml | selectFamilyList */
+    SELECT E.CORP_CD
+         , E.CUST_CD
+         , B.CUST_NM
+         , E.FAMILY_REL_TP
+         , (SELECT C.COMCD_NM FROM SYS_CODE C WHERE C.CLASS_CD = 'CHM004' AND C.COMCD_CD = E.FAMILY_REL_TP) AS FAMILY_REL_NM
+         , E.BIRTH_DT
+         , E.POSITION_CD
+         , (SELECT C.COMCD_NM FROM SYS_CODE C WHERE C.CLASS_CD = 'CHM002' AND C.COMCD_CD = E.POSITION_CD) AS POSITION_NM
+         , E.MEMBER_ST
+         , COALESCE(E.HEAD_YN, '0') AS HEAD_YN
+         , E.FAMILY_ID
+         , B.HO_MOBIL_NO
+      FROM CHM_MEMBER_EXT E
+           INNER JOIN CMM_CUST B
+                   ON E.CORP_CD = B.CORP_CD
+                  AND E.CUST_CD = B.CUST_CD
+     WHERE E.CORP_CD = #{corpCd}
+       AND E.FAMILY_ID = COALESCE((SELECT X.FAMILY_ID FROM CHM_MEMBER_EXT X WHERE X.CORP_CD = #{corpCd} AND X.CUST_CD = #{custCd}), #{custCd})
+     ORDER BY E.HEAD_YN DESC, E.FAMILY_REL_TP, E.BIRTH_DT
+	</select>
+
+	<!-- 직분 이력 -->
+	<select id="selectPositionHistList" resultType="erpmap">
+	/* MemberRegMapper.xml | selectPositionHistList */
+    SELECT H.CORP_CD
+         , H.CUST_CD
+         , H.HIST_SEQ
+         , H.POSITION_CD
+         , H.APPOINT_TP
+         , H.FR_DT
+         , H.TO_DT
+         , H.BASIS_TXT
+         , H.REMARK_TXT
+         , CASE WHEN H.TO_DT IS NULL THEN '1' ELSE '0' END AS CURRENT_YN
+         , COALESCE((SELECT USER_NM FROM SYS_USER C WHERE C.USER_ID = H.INSERT_USER_ID AND C.CORP_CD = H.CORP_CD),H.INSERT_USER_ID) AS INSERT_USER_NM
+         , H.INSERT_DATETIME
+         , COALESCE((SELECT USER_NM FROM SYS_USER C WHERE C.USER_ID = H.UPDATE_USER_ID AND C.CORP_CD = H.CORP_CD),H.UPDATE_USER_ID) AS UPDATE_USER_NM
+         , H.UPDATE_DATETIME
+      FROM CHM_POSITION_HIST H
+     WHERE H.CORP_CD = #{corpCd}
+       AND H.CUST_CD = #{custCd}
+     ORDER BY H.FR_DT DESC, H.HIST_SEQ DESC
+	</select>
+
+	<insert id="insertMemberExt">
+	/* MemberRegMapper.xml | insertMemberExt */
+    INSERT INTO CHM_MEMBER_EXT (
+           CORP_CD, CUST_CD, PARISH_CD, POSITION_CD, MEMBER_ST
+         , ENTRY_DT, BAPTISM_DT, CONFIRM_DT, BIRTH_DT, PASTOR_EMP_NO
+         , FAMILY_ID, FAMILY_REL_TP, HEAD_YN, NEWCOMER_STEP, INTRODUCER_CUST_CD
+         , RECV_AGREE_YN, AD_AGREE_YN, AGREE_DT, DROP_OUT_TP, PHOTO_FILE_ID, REMARK_TXT
+         , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME
+    ) VALUES (
+           #{corpCd}, #{custCd}, #{parishCd}, #{positionCd}, COALESCE(#{memberSt}, '20')
+         , COALESCE(#{entryDt}, #{regDt}), #{baptismDt}, #{confirmDt}, #{birthDt}, #{pastorEmpNo}
+         , COALESCE(#{familyId}, #{custCd}), COALESCE(#{familyRelTp}, '10'), COALESCE(#{headYn}, '1'), #{newcomerStep}, #{introducerCustCd}
+         , COALESCE(#{recvAgreeYn}, '1'), COALESCE(#{adAgreeYn}, '0'), #{agreeDt}, #{dropOutTp}, #{photoFileId}, #{memberRemarkTxt}
+         , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP
+    )
+	</insert>
+
+	<update id="updateMemberExt">
+	/* MemberRegMapper.xml | updateMemberExt */
+    UPDATE CHM_MEMBER_EXT
+       SET PARISH_CD          = #{parishCd}
+         , POSITION_CD        = #{positionCd}
+         , MEMBER_ST          = COALESCE(#{memberSt}, '20')
+         , ENTRY_DT           = #{entryDt}
+         , BAPTISM_DT         = #{baptismDt}
+         , CONFIRM_DT         = #{confirmDt}
+         , BIRTH_DT           = #{birthDt}
+         , PASTOR_EMP_NO      = #{pastorEmpNo}
+         , FAMILY_ID          = COALESCE(#{familyId}, #{custCd})
+         , FAMILY_REL_TP      = #{familyRelTp}
+         , HEAD_YN            = COALESCE(#{headYn}, '0')
+         , NEWCOMER_STEP      = #{newcomerStep}
+         , INTRODUCER_CUST_CD = #{introducerCustCd}
+         , RECV_AGREE_YN      = COALESCE(#{recvAgreeYn}, '1')
+         , AD_AGREE_YN        = COALESCE(#{adAgreeYn}, '0')
+         , AGREE_DT           = #{agreeDt}
+         , DROP_OUT_TP        = #{dropOutTp}
+         , PHOTO_FILE_ID      = #{photoFileId}
+         , REMARK_TXT         = #{memberRemarkTxt}
+         , UPDATE_USER_ID     = #{updateUserId}
+         , UPDATE_DATETIME    = CURRENT_TIMESTAMP
+     WHERE CORP_CD = #{corpCd}
+       AND CUST_CD = #{custCd}
+	</update>
+
+	<insert id="insertPositionHist">
+	<selectKey keyProperty="histSeq" order="BEFORE" resultType="_int">
+    SELECT COALESCE(MAX(H.HIST_SEQ), 0) + 1
+      FROM CHM_POSITION_HIST H
+     WHERE H.CORP_CD = #{corpCd}
+       AND H.CUST_CD = #{custCd}
+	</selectKey>
+	/* MemberRegMapper.xml | insertPositionHist */
+    INSERT INTO CHM_POSITION_HIST (
+           CORP_CD, CUST_CD, HIST_SEQ, POSITION_CD, APPOINT_TP, FR_DT, TO_DT, BASIS_TXT, REMARK_TXT
+         , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME
+    ) VALUES (
+           #{corpCd}, #{custCd}, #{histSeq}, #{positionCd}, #{appointTp}, #{frDt}, #{toDt}, #{basisTxt}, #{remarkTxt}
+         , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP
+    )
+	</insert>
+
+	<update id="updatePositionHist">
+	/* MemberRegMapper.xml | updatePositionHist */
+    UPDATE CHM_POSITION_HIST
+       SET POSITION_CD     = #{positionCd}
+         , APPOINT_TP      = #{appointTp}
+         , FR_DT           = #{frDt}
+         , TO_DT           = #{toDt}
+         , BASIS_TXT       = #{basisTxt}
+         , REMARK_TXT      = #{remarkTxt}
+         , UPDATE_USER_ID  = #{updateUserId}
+         , UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHERE CORP_CD = #{corpCd}
+       AND CUST_CD = #{custCd}
+       AND HIST_SEQ = #{histSeq}
+	</update>
+
+	<delete id="deletePositionHist">
+	/* MemberRegMapper.xml | deletePositionHist */
+    DELETE FROM CHM_POSITION_HIST
+     WHERE CORP_CD = #{corpCd}
+       AND CUST_CD = #{custCd}
+       AND HIST_SEQ = #{histSeq}
+	</delete>
+
+	<!-- 종료일 없는 이력 중 임명일이 가장 최근인 직분을 현재 직분으로 -->
+	<update id="updateCurrentPosition">
+	/* MemberRegMapper.xml | updateCurrentPosition */
+    UPDATE CHM_MEMBER_EXT E
+       SET E.POSITION_CD = (SELECT X.POSITION_CD
+                              FROM (SELECT H.POSITION_CD
+                                      FROM CHM_POSITION_HIST H
+                                     WHERE H.CORP_CD = #{corpCd}
+                                       AND H.CUST_CD = #{custCd}
+                                       AND H.TO_DT IS NULL
+                                     ORDER BY H.FR_DT DESC, H.HIST_SEQ DESC) X
+                             WHERE ROWNUM = 1)
+         , E.UPDATE_USER_ID  = #{updateUserId}
+         , E.UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHERE E.CORP_CD = #{corpCd}
+       AND E.CUST_CD = #{custCd}
+       AND EXISTS (SELECT 1 FROM CHM_POSITION_HIST H WHERE H.CORP_CD = E.CORP_CD AND H.CUST_CD = E.CUST_CD)
+	</update>
+</mapper>
