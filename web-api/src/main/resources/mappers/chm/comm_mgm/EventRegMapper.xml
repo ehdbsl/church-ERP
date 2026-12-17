@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.vmerp.business.chm.comm_mgm.event_reg.EventRegMapper">
+
+	<select id="selectDeptCombo" resultType="erpmap">
+	/* EventRegMapper.xml | selectDeptCombo */
+    SELECT D.CHM_DEPT_CD AS CODE
+         , D.CHM_DEPT_NM AS NAME
+      FROM CHM_DEPT D
+     WHERE D.CORP_CD = #{corpCd}
+       AND D.USE_YN = '1'
+     ORDER BY D.SORT_SEQ, D.CHM_DEPT_CD
+	</select>
+
+	<!-- 기간 내 일정 : frDt ~ toDt (월 또는 주) -->
+	<select id="selectEventList" resultType="erpmap">
+	/* EventRegMapper.xml | selectEventList */
+    SELECT V.CORP_CD
+         , V.EVENT_SEQ
+         , V.EVENT_DT
+         , TO_CHAR(V.EVENT_DT, 'YYYY-MM-DD') AS EVENT_DT_STR
+         , TO_CHAR(V.EVENT_DT, 'MM/DD') AS EVENT_MD
+         , TO_CHAR(V.EVENT_DT, 'D') AS DAY_OF_WEEK
+         , V.FR_TIME
+         , V.TO_TIME
+         , V.EVENT_TP
+         , (SELECT C.COMCD_NM FROM SYS_CODE C WHERE C.CLASS_CD = 'CHM016' AND C.COMCD_CD = V.EVENT_TP) AS EVENT_TP_NM
+         , V.TITLE_TXT
+         , V.CHM_DEPT_CD
+         , (SELECT D.CHM_DEPT_NM FROM CHM_DEPT D WHERE D.CORP_CD = V.CORP_CD AND D.CHM_DEPT_CD = V.CHM_DEPT_CD) AS CHM_DEPT_NM
+         , V.PLACE_TXT
+         , V.OWNER_TXT
+         , COALESCE(V.MOBILE_YN, '1') AS MOBILE_YN
+         , COALESCE(V.BULLETIN_YN, '1') AS BULLETIN_YN
+         , COALESCE(V.ALARM_YN, '0') AS ALARM_YN
+         , V.CONTENT_TXT
+         , COALESCE((SELECT U.USER_NM FROM SYS_USER U WHERE U.USER_ID = V.INSERT_USER_ID AND U.CORP_CD = V.CORP_CD), V.INSERT_USER_ID) AS INSERT_USER_NM
+         , V.INSERT_DATETIME
+         , V.UPDATE_DATETIME
+      FROM CHM_EVENT V
+     WHERE V.CORP_CD = #{corpCd}
+       AND V.EVENT_DT <![CDATA[ >= ]]> #{frDt}
+       AND V.EVENT_DT <![CDATA[ < ]]> #{toDt} + 1
+    <if test="eventTp != null and eventTp != ''">
+       AND V.EVENT_TP = #{eventTp}
+    </if>
+    <if test="chmDeptCd != null and chmDeptCd != ''">
+       AND (V.CHM_DEPT_CD = #{chmDeptCd} OR V.CHM_DEPT_CD IS NULL)
+    </if>
+    <if test="mobileOnlyYn != null and mobileOnlyYn == '1'">
+       AND V.MOBILE_YN = '1'
+    </if>
+     ORDER BY V.EVENT_DT, V.FR_TIME NULLS LAST, V.EVENT_SEQ
+	</select>
+
+	<insert id="insertEvent">
+	<selectKey keyProperty="eventSeq" order="BEFORE" resultType="_int">
+    SELECT COALESCE(MAX(V.EVENT_SEQ), 0) + 1
+      FROM CHM_EVENT V
+     WHERE V.CORP_CD = #{corpCd}
+	</selectKey>
+	/* EventRegMapper.xml | insertEvent */
+    INSERT INTO CHM_EVENT (
+           CORP_CD, EVENT_SEQ, EVENT_DT, FR_TIME, TO_TIME, EVENT_TP, TITLE_TXT, CHM_DEPT_CD, PLACE_TXT, OWNER_TXT
+         , MOBILE_YN, BULLETIN_YN, ALARM_YN, CONTENT_TXT
+         , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME
+    ) VALUES (
+           #{corpCd}, #{eventSeq}, #{eventDt}, #{frTime}, #{toTime}, #{eventTp}, #{titleTxt}, #{chmDeptCd}, #{placeTxt}, #{ownerTxt}
+         , COALESCE(#{mobileYn}, '1'), COALESCE(#{bulletinYn}, '1'), COALESCE(#{alarmYn}, '0'), #{contentTxt}
+         , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP
+    )
+	</insert>
+
+	<update id="updateEvent">
+	/* EventRegMapper.xml | updateEvent */
+    UPDATE CHM_EVENT
+       SET EVENT_DT        = #{eventDt}
+         , FR_TIME         = #{frTime}
+         , TO_TIME         = #{toTime}
+         , EVENT_TP        = #{eventTp}
+         , TITLE_TXT       = #{titleTxt}
+         , CHM_DEPT_CD     = #{chmDeptCd}
+         , PLACE_TXT       = #{placeTxt}
+         , OWNER_TXT       = #{ownerTxt}
+         , MOBILE_YN       = COALESCE(#{mobileYn}, '1')
+         , BULLETIN_YN     = COALESCE(#{bulletinYn}, '1')
+         , ALARM_YN        = COALESCE(#{alarmYn}, '0')
+         , CONTENT_TXT     = #{contentTxt}
+         , UPDATE_USER_ID  = #{updateUserId}
+         , UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHERE CORP_CD = #{corpCd}
+       AND EVENT_SEQ = #{eventSeq}
+	</update>
+
+	<delete id="deleteEvent">
+	/* EventRegMapper.xml | deleteEvent */
+    DELETE FROM CHM_EVENT
+     WHERE CORP_CD = #{corpCd}
+       AND EVENT_SEQ = #{eventSeq}
+	</delete>
+</mapper>

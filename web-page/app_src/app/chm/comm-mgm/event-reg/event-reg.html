@@ -1,0 +1,167 @@
+<div class="event-reg" ng-controller="EventRegController as vm" data-ng-init="vm.vmInit(menu)"><!-- 교회 ERP 교회 행사·일정 관리 (COM-05, REQ-COM-F-005) : 월 달력 + 일정 폼(hidden 그리드) + 이번 주 일정 -->
+    <style>
+        .event-reg .cal { width: 100%; table-layout: fixed; border-collapse: collapse; }
+        .event-reg .cal th { background: #f5f5f5; text-align: center; padding: 4px; border: 1px solid #ddd; }
+        .event-reg .cal td { vertical-align: top; height: 78px; border: 1px solid #ddd; padding: 2px 4px; cursor: pointer; }
+        .event-reg .cal td.other { background: #fafafa; color: #bbb; }
+        .event-reg .cal td.today { background: #fffbe6; }
+        .event-reg .cal td.selected { outline: 2px solid #337ab7; }
+        .event-reg .cal .day { font-weight: bold; }
+        .event-reg .cal .sun .day { color: #d9534f; }
+        .event-reg .cal .sat .day { color: #337ab7; }
+        .event-reg .cal .ev { display: block; font-size: 11px; line-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 2px; border-radius: 2px; margin-bottom: 1px; }
+        .event-reg .cal .ev.tp10 { background: #dff0d8; }
+        .event-reg .cal .ev.tp20 { background: #d9edf7; }
+        .event-reg .cal .ev.tp30 { background: #fcf8e3; }
+        .event-reg .cal .ev.tp40 { background: #f2dede; }
+        .event-reg .cal .ev.tp90 { background: #eee; }
+        .event-reg .cal .ev.cur { outline: 1px solid #337ab7; }
+    </style>
+
+    <vm-form-title title="{{ '조회조건' | translate }}">
+        <vm-form-group>
+            <vm-form-label require-mark>{{ '월' | translate }}</vm-form-label>
+            <vm-form-control>
+                <div class="display-flex">
+                    <button class="btn m-r-5" type="button" ng-click="vm.moveMonth(-1)">&lt;</button>
+                    <vm-datepicker class="month" ng-model="vm.condData.baseYm"></vm-datepicker>
+                    <button class="btn m-l-5" type="button" ng-click="vm.moveMonth(1)">&gt;</button>
+                </div>
+            </vm-form-control>
+            <vm-form-label>{{ '구분' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-combo option-first="all" table-id="SYS_CODE" code="CHM016" ng-model="vm.condData.eventTp"></vm-combo>
+            </vm-form-control>
+            <vm-form-label>{{ '부서' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-combo option-first="all" ng-model="vm.condData.chmDeptCd" combo-data="vm.deptComboData"></vm-combo>
+            </vm-form-control>
+        </vm-form-group>
+        <vm-form-group>
+            <vm-form-label></vm-form-label>
+            <vm-form-control colspan="5">
+                <label class="checkbox-inline"><input type="checkbox" ng-model="vm.condData.mobileOnlyYn" ng-true-value="'1'" ng-false-value="'0'"> {{ '모바일 공개만' | translate }}</label>
+                <button class="btn m-l-10" type="button" ng-click="vm.printBulletin()">{{ '주보 일정 출력' | translate }}</button>
+                <button class="btn" type="button" ng-click="vm.shareMobile()">{{ '모바일 공유' | translate }}</button>
+            </vm-form-control>
+        </vm-form-group>
+    </vm-form-title>
+
+    <div class="row">
+        <!-- 좌 : 월 달력 -->
+        <div class="col-md-7">
+            <h5 class="m-t-0"><b>{{vm.calTitle}}</b> <small class="text-muted">({{ '날짜 클릭 → 일정 등록, 제목 클릭 → 상세' | translate }})</small></h5>
+            <table class="cal">
+                <thead>
+                    <tr>
+                        <th class="sun" style="color:#d9534f">{{ '일' | translate }}</th><th>{{ '월' | translate }}</th><th>{{ '화' | translate }}</th><th>{{ '수' | translate }}</th><th>{{ '목' | translate }}</th><th>{{ '금' | translate }}</th><th style="color:#337ab7">{{ '토' | translate }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr ng-repeat="week in vm.weeks">
+                        <td ng-repeat="d in week" ng-class="{other: !d.inMonth, today: d.isToday, selected: d.dateStr == vm.selectedDate, sun: $index == 0, sat: $index == 6}" ng-click="vm.clickDay(d)">
+                            <div class="day">{{d.day}}</div>
+                            <a class="ev tp{{e.eventTp}}" ng-class="{cur: e.eventSeq == vm.flexFormData.eventSeq}" ng-repeat="e in d.events" href="" ng-click="vm.clickEvent(e, $event)" title="{{e.frTime}} {{e.titleTxt}}">{{e.frTime ? e.frTime + ' ' : ''}}{{e.titleTxt}}</a>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <!-- 폼 바인딩용 hidden 그리드 (CHM_EVENT) -->
+            <vm-grid vm="vm" control-name="flex" vm-grid-form-id="flexForm" class="hidden" vm-grid-form-read-only="false">
+                <wj-flex-grid-column binding="corpCd" visible="false" default-value="{{vmerp.corpCd()}}"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="eventSeq" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="eventDt" header="{{ '일자' | translate }}" visible="false" data-type="Date" vm-required></wj-flex-grid-column>
+                <wj-flex-grid-column binding="frTime" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="toTime" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="eventTp" header="{{ '구분' | translate }}" visible="false" vm-required></wj-flex-grid-column>
+                <wj-flex-grid-column binding="titleTxt" header="{{ '제목' | translate }}" visible="false" vm-required></wj-flex-grid-column>
+                <wj-flex-grid-column binding="chmDeptCd" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="placeTxt" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="ownerTxt" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="mobileYn" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="bulletinYn" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="alarmYn" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="contentTxt" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="insertUserNm" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="insertDatetime" visible="false" data-type="Date"></wj-flex-grid-column>
+            </vm-grid>
+        </div>
+
+        <!-- 우 : 일정 상세 폼 -->
+        <div class="col-md-5">
+            <div class="btn-group pull-right m-b-5">
+                <button class="btn" type="button" ng-click="vm.addRow()">{{ '일정 등록' | translate }}</button>
+                <button class="btn" type="button" ng-click="vm.deleteRow()">{{ '삭제' | translate }}</button>
+                <button class="btn btn-primary" type="button" ng-click="vm.save()">{{ '저장' | translate }}</button>
+            </div>
+            <vm-form-title vm-grid-form-id="flexForm" form-title="{{ '일정 상세' | translate }}">
+                <vm-form-group>
+                    <vm-form-label require-mark>{{ '제목' | translate }}</vm-form-label>
+                    <vm-form-control colspan="3">
+                        <input type="text" class="form-control" ng-model="vm.flexFormData.titleTxt" maxlength="200">
+                    </vm-form-control>
+                </vm-form-group>
+                <vm-form-group>
+                    <vm-form-label require-mark>{{ '구분' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <vm-combo option-first="choose" table-id="SYS_CODE" code="CHM016" ng-model="vm.flexFormData.eventTp"></vm-combo>
+                    </vm-form-control>
+                    <vm-form-label>{{ '부서' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <vm-combo option-first="all" ng-model="vm.flexFormData.chmDeptCd" combo-data="vm.deptComboData"></vm-combo>
+                    </vm-form-control>
+                </vm-form-group>
+                <vm-form-group>
+                    <vm-form-label require-mark>{{ '일시' | translate }}</vm-form-label>
+                    <vm-form-control colspan="3">
+                        <div class="display-flex">
+                            <vm-datepicker class="m-r-5" ng-model="vm.flexFormData.eventDt" type="Date"></vm-datepicker>
+                            <input type="text" class="form-control width-80 m-r-5" ng-model="vm.flexFormData.frTime" maxlength="5" placeholder="HH:MM">
+                            <span style="line-height:30px" class="m-r-5">~</span>
+                            <input type="text" class="form-control width-80" ng-model="vm.flexFormData.toTime" maxlength="5" placeholder="HH:MM">
+                        </div>
+                    </vm-form-control>
+                </vm-form-group>
+                <vm-form-group>
+                    <vm-form-label>{{ '장소' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <input type="text" class="form-control" ng-model="vm.flexFormData.placeTxt" maxlength="100">
+                    </vm-form-control>
+                    <vm-form-label>{{ '담당' | translate }}</vm-form-label>
+                    <vm-form-control>
+                        <input type="text" class="form-control" ng-model="vm.flexFormData.ownerTxt" maxlength="100">
+                    </vm-form-control>
+                </vm-form-group>
+                <vm-form-group>
+                    <vm-form-label>{{ '공개' | translate }}</vm-form-label>
+                    <vm-form-control colspan="3">
+                        <label class="checkbox-inline"><input type="checkbox" ng-model="vm.flexFormData.mobileYn" ng-true-value="'1'" ng-false-value="'0'"> {{ '모바일 공유' | translate }}</label>
+                        <label class="checkbox-inline"><input type="checkbox" ng-model="vm.flexFormData.bulletinYn" ng-true-value="'1'" ng-false-value="'0'"> {{ '주보 게재' | translate }}</label>
+                    </vm-form-control>
+                </vm-form-group>
+                <vm-form-group>
+                    <vm-form-label>{{ '알림' | translate }}</vm-form-label>
+                    <vm-form-control colspan="3">
+                        <label class="checkbox-inline"><input type="checkbox" ng-model="vm.flexFormData.alarmYn" ng-true-value="'1'" ng-false-value="'0'"> {{ 'D-1 알림톡 자동 발송 (배치 연동 예정)' | translate }}</label>
+                    </vm-form-control>
+                </vm-form-group>
+                <vm-form-group>
+                    <vm-form-label>{{ '내용' | translate }}</vm-form-label>
+                    <vm-form-control colspan="3">
+                        <textarea class="form-control" rows="3" ng-model="vm.flexFormData.contentTxt" maxlength="2000"></textarea>
+                    </vm-form-control>
+                </vm-form-group>
+            </vm-form-title>
+
+            <!-- 이번 주 일정 -->
+            <vm-grid vm="vm" control-name="flexWeek" vm-title="{{ '이번 주 일정' | translate }}" is-read-only="true" allow-add-new="false" vm-height-resize="false" class="height-200 m-t-10" vm-filter="false">
+                <wj-flex-grid-column binding="eventMd" header="{{ '일자' | translate }}" width="60" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="frTime" header="{{ '시각' | translate }}" width="60" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="titleTxt" header="{{ '제목' | translate }}" width="*"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="eventTpNm" header="{{ '구분' | translate }}" width="70" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="placeTxt" header="{{ '장소' | translate }}" width="90"></wj-flex-grid-column>
+            </vm-grid>
+        </div>
+    </div>
+</div>

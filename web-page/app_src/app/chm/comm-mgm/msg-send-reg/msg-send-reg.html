@@ -1,0 +1,171 @@
+<div ng-controller="MsgSendRegController as vm" data-ng-init="vm.vmInit(menu)"><!-- 교회 ERP 교인·교구·부서 대상 알림톡·SMS 발송 (COM-01, REQ-COM-F-001/004) -->
+    <!-- ===================== ① 대상 선택 ===================== -->
+    <vm-form-title title="{{ '① 대상 선택' | translate }}">
+        <vm-form-group>
+            <vm-form-label>{{ '교구/구역' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-combo option-first="all" table-id="CHM_PARISH" ng-model="vm.condData.parishCd"></vm-combo>
+            </vm-form-control>
+            <vm-form-label>{{ '부서' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-combo option-first="all" ng-model="vm.condData.chmDeptCd" combo-data="vm.deptComboData"></vm-combo>
+            </vm-form-control>
+            <vm-form-label>{{ '직분' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-combo option-first="all" table-id="SYS_CODE" code="CHM002" ng-model="vm.condData.positionCd"></vm-combo>
+            </vm-form-control>
+        </vm-form-group>
+        <vm-form-group>
+            <vm-form-label>{{ '상태' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-combo option-first="all" table-id="SYS_CODE" code="CHM003" ng-model="vm.condData.memberSt"></vm-combo>
+            </vm-form-control>
+            <vm-form-label>{{ '출석' | translate }}</vm-form-label>
+            <vm-form-control>
+                <div class="display-flex">
+                    <span class="m-r-5" style="line-height:30px">{{ '최근' | translate }}</span>
+                    <input type="text" class="form-control width-60 m-r-5" ng-model="vm.condData.absentWeeks" maxlength="2" placeholder="N">
+                    <span style="line-height:30px">{{ '주 결석자 (공백=전체)' | translate }}</span>
+                </div>
+            </vm-form-control>
+            <vm-form-label>{{ '연령' | translate }}</vm-form-label>
+            <vm-form-control>
+                <div class="display-flex">
+                    <input type="text" class="form-control width-60 m-r-5" ng-model="vm.condData.ageFr" maxlength="3">
+                    <span class="m-r-5" style="line-height:30px">~</span>
+                    <input type="text" class="form-control width-60" ng-model="vm.condData.ageTo" maxlength="3">
+                </div>
+            </vm-form-control>
+        </vm-form-group>
+        <vm-form-group>
+            <vm-form-label>{{ '제외' | translate }}</vm-form-label>
+            <vm-form-control colspan="3">
+                <label class="checkbox-inline"><input type="checkbox" ng-checked="true" ng-disabled="true"> {{ '수신 거부자 제외 (법정)' | translate }}</label>
+                <label class="checkbox-inline"><input type="checkbox" ng-model="vm.condData.excludeDropYn" ng-true-value="'1'" ng-false-value="'0'"> {{ '이명·별세·탈퇴 제외' | translate }}</label>
+                <label class="checkbox-inline"><input type="checkbox" ng-model="vm.condData.adYn" ng-true-value="'1'" ng-false-value="'0'" ng-change="vm.msg.adYn = vm.condData.adYn"> {{ '광고성 메시지 (광고 동의자만)' | translate }}</label>
+                <span class="m-l-10" ng-show="vm.condData.custCdList.length">{{ '외부 화면에서 전달된 교인' | translate }} <b>{{vm.condData.custCdList.length}}</b>{{ '명으로 한정' | translate }}
+                    <a href="" ng-click="vm.clearCustCdList()">[{{ '해제' | translate }}]</a></span>
+            </vm-form-control>
+            <vm-form-label></vm-form-label>
+            <vm-form-control>
+                <button class="btn btn-primary" type="button" ng-click="vm.extractTarget()">{{ '대상 추출' | translate }}</button>
+            </vm-form-control>
+        </vm-form-group>
+        <vm-form-group>
+            <vm-form-label>{{ '추출 결과' | translate }}</vm-form-label>
+            <vm-form-control colspan="5">
+                <span>{{ '발송 대상' | translate }} <b class="text-primary">{{vm.summary.targetCnt | number}}</b>명
+                    ({{ '수신거부 제외' | translate }} {{vm.summary.refuseCnt | number}}명,
+                    {{ '번호 없음' | translate }} {{vm.summary.noMobileCnt | number}}명<span ng-show="vm.condData.adYn == '1'">, {{ '광고 미동의 제외' | translate }} {{vm.summary.noAdCnt | number}}명</span>)
+                    / {{ '조건 일치' | translate }} {{vm.summary.totalCnt | number}}명</span>
+            </vm-form-control>
+        </vm-form-group>
+    </vm-form-title>
+
+    <div class="row">
+        <div class="col-md-12">
+            <vm-grid vm="vm" control-name="flexTarget" vm-title="{{ '대상 미리보기 (제외 사유가 있는 행은 발송되지 않음)' | translate }}" is-read-only="true" allow-add-new="false" vm-height-resize="false" class="height-250">
+                <wj-flex-grid-column binding="excludeNm" header="{{ '제외사유' | translate }}" width="90" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="custCd" header="{{ '교인코드' | translate }}" width="100"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="custNm" header="{{ '성명' | translate }}" width="100"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="parishNm" header="{{ '교구' | translate }}" width="120"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="positionNm" header="{{ '직분' | translate }}" width="80" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="memberStNm" header="{{ '상태' | translate }}" width="80" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="age" header="{{ '나이' | translate }}" width="60" data-type="Number" format="n0" css-class="right"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="hoMobilNo" header="{{ '휴대폰' | translate }}" width="120"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="recvAgreeYn" header="{{ '수신동의' | translate }}" width="70" data-map="[{t:'SYS_CODE', c:'SYS009'}]" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="adAgreeYn" header="{{ '광고동의' | translate }}" width="70" data-map="[{t:'SYS_CODE', c:'SYS009'}]" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="lastAttendDt" header="{{ '최근출석' | translate }}" width="96" data-type="Date" css-class="center"></wj-flex-grid-column>
+            </vm-grid>
+        </div>
+    </div>
+
+    <!-- ===================== ② 메시지 ===================== -->
+    <vm-form-title title="{{ '② 메시지' | translate }}" class="m-t-10">
+        <vm-form-group>
+            <vm-form-label require-mark>{{ '채널' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-combo option-first="choose" table-id="SYS_CODE" code="CHM017" ng-model="vm.msg.channelTp"></vm-combo>
+            </vm-form-control>
+            <vm-form-label>{{ '템플릿' | translate }}</vm-form-label>
+            <vm-form-control>
+                <div class="display-flex">
+                    <input type="text" class="form-control width-100 m-r-5" ng-model="vm.msg.templateCd" maxlength="30" placeholder="{{ '템플릿코드' | translate }}">
+                    <input type="text" class="form-control" ng-model="vm.msg.templateNm" maxlength="100" placeholder="{{ '템플릿명 (승인 템플릿)' | translate }}">
+                </div>
+            </vm-form-control>
+            <vm-form-label>{{ '발신번호' | translate }}</vm-form-label>
+            <vm-form-control>
+                <input type="text" class="form-control" ng-model="vm.msg.senderNo" maxlength="20">
+            </vm-form-control>
+        </vm-form-group>
+        <vm-form-group>
+            <vm-form-label>{{ '예약' | translate }}</vm-form-label>
+            <vm-form-control>
+                <div class="display-flex">
+                    <vm-datepicker class="m-r-5" ng-model="vm.msg.reserveDt" type="Date"></vm-datepicker>
+                    <input type="text" class="form-control width-80" ng-model="vm.msg.reserveTime" maxlength="5" placeholder="HH:MM">
+                </div>
+            </vm-form-control>
+            <vm-form-label>{{ '광고성' | translate }}</vm-form-label>
+            <vm-form-control>
+                <label class="checkbox-inline"><input type="checkbox" ng-model="vm.msg.adYn" ng-true-value="'1'" ng-false-value="'0'" ng-change="vm.condData.adYn = vm.msg.adYn"> {{ '광고성 (21~08시 발송 차단, 광고 동의자만)' | translate }}</label>
+            </vm-form-control>
+            <vm-form-label>{{ '테스트 번호' | translate }}</vm-form-label>
+            <vm-form-control>
+                <input type="text" class="form-control" ng-model="vm.msg.testMobilNo" maxlength="20" placeholder="010-0000-0000">
+            </vm-form-control>
+        </vm-form-group>
+        <vm-form-group>
+            <vm-form-label require-mark>{{ '내용' | translate }}</vm-form-label>
+            <vm-form-control colspan="5">
+                <textarea class="form-control" rows="5" ng-model="vm.msg.msgTxt" maxlength="2000" placeholder="[교회명] #{성명} 성도님, ... 교구별 안내: #{교구}"></textarea>
+                <div class="m-t-5">
+                    <span class="text-muted">{{ '치환 변수' | translate }} : #{성명} #{교구} #{교인코드} &nbsp;|&nbsp; {{vm.msg.msgTxt.length || 0}} / 2000</span>
+                    <div class="btn-group pull-right">
+                        <button class="btn" type="button" ng-click="vm.insertVar('#{성명}')">#{성명}</button>
+                        <button class="btn" type="button" ng-click="vm.insertVar('#{교구}')">#{교구}</button>
+                        <button class="btn" type="button" ng-click="vm.sendTest()">{{ '테스트 발송' | translate }}</button>
+                        <button class="btn btn-primary" type="button" ng-click="vm.send()">{{ '발송' | translate }} ({{vm.summary.targetCnt | number}}명)</button>
+                    </div>
+                </div>
+            </vm-form-control>
+        </vm-form-group>
+    </vm-form-title>
+
+    <!-- ===================== ③ 발송 이력 ===================== -->
+    <div class="row m-t-10">
+        <div class="col-md-7">
+            <div class="btn-group pull-right m-b-5">
+                <vm-datepicker class="pull-left m-r-5" ng-model="vm.hist.histFrDt" type="Date"></vm-datepicker>
+                <vm-datepicker class="pull-left m-r-5" ng-model="vm.hist.histToDt" type="Date"></vm-datepicker>
+                <button class="btn" type="button" ng-click="vm.queryHistory()">{{ '이력 조회' | translate }}</button>
+            </div>
+            <vm-grid vm="vm" control-name="flexHist" vm-title="{{ '③ 발송 이력' | translate }}" is-read-only="true" allow-add-new="false" vm-height-resize="false" class="height-250">
+                <wj-flex-grid-column binding="sendSeq" header="{{ 'No' | translate }}" width="60" css-class="right"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="sendDatetime" header="{{ '발송(예약)일시' | translate }}" width="140" data-type="Date" format="{{gettextCatalog.getString('datetime')}}" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="channelTp" header="{{ '채널' | translate }}" width="100" data-map="[{t:'SYS_CODE', c:'CHM017'}]" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="templateNm" header="{{ '템플릿' | translate }}" width="160"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="sendStNm" header="{{ '상태' | translate }}" width="70" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="targetCnt" header="{{ '대상' | translate }}" width="70" data-type="Number" format="n0" css-class="right"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="successCnt" header="{{ '성공' | translate }}" width="70" data-type="Number" format="n0" css-class="right"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="failCnt" header="{{ '실패' | translate }}" width="70" data-type="Number" format="n0" css-class="right"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="sendUserNm" header="{{ '발송자' | translate }}" width="90"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="costAmt" header="{{ '비용' | translate }}" width="80" data-type="Number" format="n0" css-class="right"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="adYn" header="{{ '광고' | translate }}" width="60" data-map="[{t:'SYS_CODE', c:'SYS009'}]" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="msgTxt" header="{{ '내용' | translate }}" width="300"></wj-flex-grid-column>
+            </vm-grid>
+        </div>
+        <div class="col-md-5">
+            <vm-grid vm="vm" control-name="flexHistDtl" vm-title="{{ '대상별 결과' | translate }}" is-read-only="true" allow-add-new="false" vm-height-resize="false" class="height-250">
+                <wj-flex-grid-column binding="dtlSeq" header="{{ 'No' | translate }}" width="50" css-class="right"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="custCd" header="{{ '교인코드' | translate }}" width="90"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="custNm" header="{{ '성명' | translate }}" width="90"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="mobilNo" header="{{ '휴대폰' | translate }}" width="110"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="resultNm" header="{{ '결과' | translate }}" width="60" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="resultMsg" header="{{ '결과메시지' | translate }}" width="150"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="msgTxt" header="{{ '치환 본문' | translate }}" width="300"></wj-flex-grid-column>
+            </vm-grid>
+        </div>
+    </div>
+</div>

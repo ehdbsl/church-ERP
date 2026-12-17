@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.vmerp.business.chm.comm_mgm.agree_reg.AgreeRegMapper">
+
+	<!-- 교인별 수신동의 : 채널(10 알림톡/SMS, 20 광고성, 30 이메일) + 동의상태 + 광고성 필터 -->
+	<select id="selectAgreeList" resultType="erpmap">
+	/* AgreeRegMapper.xml | selectAgreeList */
+    SELECT E.CORP_CD
+         , E.CUST_CD
+         , B.CUST_NM
+         , B.HO_MOBIL_NO
+         , B.HO_EMAIL_ID
+         , (SELECT P.PARISH_NM FROM CHM_PARISH P WHERE P.CORP_CD = E.CORP_CD AND P.PARISH_CD = E.PARISH_CD) AS PARISH_NM
+         , E.MEMBER_ST
+         , COALESCE(E.RECV_AGREE_YN, '1')  AS RECV_AGREE_YN
+         , COALESCE(E.AD_AGREE_YN, '0')    AS AD_AGREE_YN
+         , COALESCE(E.EMAIL_AGREE_YN, '1') AS EMAIL_AGREE_YN
+         , E.AGREE_DT
+         , E.AGREE_METHOD_TP
+         , E.REFUSE_DT
+         , E.REMARK_TXT AS MEMBER_REMARK_TXT
+         , '' AS HIST_REMARK_TXT
+         , E.UPDATE_DATETIME
+      FROM CHM_MEMBER_EXT E
+           INNER JOIN CMM_CUST B
+                   ON E.CORP_CD = B.CORP_CD
+                  AND E.CUST_CD = B.CUST_CD
+     WHERE E.CORP_CD = #{corpCd}
+    <if test="includeDropYn == null or includeDropYn != '1'">
+       AND E.MEMBER_ST NOT IN ('30','40','50')
+    </if>
+    <if test="keyword != null and keyword != ''">
+       AND (B.CUST_NM LIKE '%' || #{keyword} || '%' OR B.CUST_CD LIKE '%' || #{keyword} || '%' OR B.HO_MOBIL_NO LIKE '%' || #{keyword} || '%')
+    </if>
+    <if test="channelTp != null and channelTp != '' and agreeYn != null and agreeYn != ''">
+       AND <choose>
+             <when test="channelTp == '10'">COALESCE(E.RECV_AGREE_YN, '1')</when>
+             <when test="channelTp == '20'">COALESCE(E.AD_AGREE_YN, '0')</when>
+             <otherwise>COALESCE(E.EMAIL_AGREE_YN, '1')</otherwise>
+           </choose> = #{agreeYn}
+    </if>
+    <if test="(channelTp == null or channelTp == '') and agreeYn != null and agreeYn != ''">
+       AND (COALESCE(E.RECV_AGREE_YN, '1') = #{agreeYn} OR COALESCE(E.AD_AGREE_YN, '0') = #{agreeYn} OR COALESCE(E.EMAIL_AGREE_YN, '1') = #{agreeYn})
+    </if>
+    <if test="adAgreeYn != null and adAgreeYn != ''">
+       AND COALESCE(E.AD_AGREE_YN, '0') = #{adAgreeYn}
+    </if>
+     ORDER BY B.CUST_NM, E.CUST_CD
+	</select>
+
+	<select id="selectAgreeOne" resultType="erpmap">
+	/* AgreeRegMapper.xml | selectAgreeOne */
+    SELECT E.CUST_CD
+         , COALESCE(E.RECV_AGREE_YN, '1')  AS RECV_AGREE_YN
+         , COALESCE(E.AD_AGREE_YN, '0')    AS AD_AGREE_YN
+         , COALESCE(E.EMAIL_AGREE_YN, '1') AS EMAIL_AGREE_YN
+         , E.AGREE_DT
+         , E.REFUSE_DT
+      FROM CHM_MEMBER_EXT E
+     WHERE E.CORP_CD = #{corpCd}
+       AND E.CUST_CD = #{custCd}
+	</select>
+
+	<!-- KPI : 전체 교인(이명·별세·탈퇴 제외) / 알림톡·SMS 동의 / 광고성 동의 / 수신 거부 -->
+	<select id="selectAgreeSummary" resultType="erpmap">
+	/* AgreeRegMapper.xml | selectAgreeSummary */
+    SELECT COUNT(*) AS TOTAL_CNT
+         , SUM(CASE WHEN COALESCE(E.RECV_AGREE_YN, '1') = '1' THEN 1 ELSE 0 END) AS RECV_CNT
+         , SUM(CASE WHEN COALESCE(E.AD_AGREE_YN, '0') = '1' THEN 1 ELSE 0 END) AS AD_CNT
+         , SUM(CASE WHEN COALESCE(E.EMAIL_AGREE_YN, '1') = '1' THEN 1 ELSE 0 END) AS EMAIL_CNT
+         , SUM(CASE WHEN COALESCE(E.RECV_AGREE_YN, '1') = '0' THEN 1 ELSE 0 END) AS REFUSE_CNT
+         , SUM(CASE WHEN EXISTS (SELECT 1 FROM CMM_CUST B WHERE B.CORP_CD = E.CORP_CD AND B.CUST_CD = E.CUST_CD AND B.HO_MOBIL_NO IS NULL) THEN 1 ELSE 0 END) AS NO_MOBILE_CNT
+      FROM CHM_MEMBER_EXT E
+     WHERE E.CORP_CD = #{corpCd}
+       AND E.MEMBER_ST NOT IN ('30','40','50')
+	</select>
+
+	<select id="selectAgreeHistList" resultType="erpmap">
+	/* AgreeRegMapper.xml | selectAgreeHistList */
+    SELECT H.CORP_CD
+         , H.CUST_CD
+         , H.HIST_SEQ
+         , H.AGREE_DATETIME
+         , H.CHANNEL_TP
+         , CASE H.CHANNEL_TP WHEN '10' THEN '알림톡/SMS' WHEN '20' THEN '광고성' WHEN '30' THEN '이메일' ELSE H.CHANNEL_TP END AS CHANNEL_NM
+         , H.AGREE_YN
+         , CASE H.AGREE_YN WHEN '1' THEN '동의' ELSE '거부' END AS AGREE_NM
+         , H.METHOD_TP
+         , H.REMARK_TXT
+         , COALESCE((SELECT U.USER_NM FROM SYS_USER U WHERE U.USER_ID = H.INSERT_USER_ID AND U.CORP_CD = H.CORP_CD), H.INSERT_USER_ID) AS INSERT_USER_NM
+      FROM CHM_AGREE_HIST H
+     WHERE H.CORP_CD = #{corpCd}
+       AND H.CUST_CD = #{custCd}
+     ORDER BY H.AGREE_DATETIME DESC, H.HIST_SEQ DESC
+	</select>
+
+	<update id="updateMemberAgree">
+	/* AgreeRegMapper.xml | updateMemberAgree */
+    UPDATE CHM_MEMBER_EXT
+       SET RECV_AGREE_YN   = #{recvAgreeYn}
+         , AD_AGREE_YN     = #{adAgreeYn}
+         , EMAIL_AGREE_YN  = #{emailAgreeYn}
+         , AGREE_DT        = #{agreeDt}
+         , AGREE_METHOD_TP = #{agreeMethodTp}
+         , REFUSE_DT       = #{refuseDt}
+         , UPDATE_USER_ID  = #{updateUserId}
+         , UPDATE_DATETIME = CURRENT_TIMESTAMP
+     WHERE CORP_CD = #{corpCd}
+       AND CUST_CD = #{custCd}
+	</update>
+
+	<insert id="insertAgreeHist">
+	<selectKey keyProperty="histSeq" order="BEFORE" resultType="_int">
+    SELECT COALESCE(MAX(H.HIST_SEQ), 0) + 1
+      FROM CHM_AGREE_HIST H
+     WHERE H.CORP_CD = #{corpCd}
+       AND H.CUST_CD = #{custCd}
+	</selectKey>
+	/* AgreeRegMapper.xml | insertAgreeHist */
+    INSERT INTO CHM_AGREE_HIST (
+           CORP_CD, CUST_CD, HIST_SEQ, AGREE_DATETIME, CHANNEL_TP, AGREE_YN, METHOD_TP, REMARK_TXT
+         , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME
+    ) VALUES (
+           #{corpCd}, #{custCd}, #{histSeq}, CURRENT_TIMESTAMP, #{channelTp}, #{agreeYn}, #{methodTp}, #{remarkTxt}
+         , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP
+    )
+	</insert>
+</mapper>

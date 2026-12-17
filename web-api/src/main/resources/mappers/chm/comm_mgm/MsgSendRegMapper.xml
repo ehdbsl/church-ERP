@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.vmerp.business.chm.comm_mgm.msg_send_reg.MsgSendRegMapper">
+
+	<!-- 부서 콤보 : CHM_DEPT (CodeNameCmmMapper 미수정, 화면 전용) -->
+	<select id="selectDeptCombo" resultType="erpmap">
+	/* MsgSendRegMapper.xml | selectDeptCombo */
+    SELECT D.CHM_DEPT_CD AS CODE
+         , CASE WHEN D.PR_CHM_DEPT_CD IS NULL THEN D.CHM_DEPT_NM
+                ELSE '  ' || D.CHM_DEPT_NM END AS NAME
+      FROM CHM_DEPT D
+     WHERE D.CORP_CD = #{corpCd}
+       AND D.USE_YN = '1'
+     ORDER BY COALESCE(D.PR_CHM_DEPT_CD, D.CHM_DEPT_CD), D.PR_CHM_DEPT_CD NULLS FIRST, D.SORT_SEQ, D.CHM_DEPT_CD
+	</select>
+
+	<!-- 대상 추출 : 교구(하위포함)·부서(현재 소속)·직분·상태·최근N주 결석·연령 + 제외 사유 -->
+	<select id="selectTargetList" resultType="erpmap">
+	/* MsgSendRegMapper.xml | selectTargetList */
+    SELECT X.*
+         , CASE WHEN X.RECV_AGREE_YN = '0' THEN 'REFUSE'
+                WHEN X.HO_MOBIL_NO IS NULL THEN 'NOMOBILE'
+                WHEN #{adYn} = '1' AND X.AD_AGREE_YN <![CDATA[ <> ]]> '1' THEN 'NOAD'
+                ELSE '' END AS EXCLUDE_TP
+         , CASE WHEN X.RECV_AGREE_YN = '0' THEN '수신거부'
+                WHEN X.HO_MOBIL_NO IS NULL THEN '휴대폰없음'
+                WHEN #{adYn} = '1' AND X.AD_AGREE_YN <![CDATA[ <> ]]> '1' THEN '광고미동의'
+                ELSE '' END AS EXCLUDE_NM
+      FROM (
+            SELECT E.CORP_CD
+                 , E.CUST_CD
+                 , B.CUST_NM
+                 , E.PARISH_CD
+                 , (SELECT P.PARISH_NM FROM CHM_PARISH P WHERE P.CORP_CD = E.CORP_CD AND P.PARISH_CD = E.PARISH_CD) AS PARISH_NM
+                 , E.POSITION_CD
+                 , (SELECT C.COMCD_NM FROM SYS_CODE C WHERE C.CLASS_CD = 'CHM002' AND C.COMCD_CD = E.POSITION_CD) AS POSITION_NM
+                 , E.MEMBER_ST
+                 , (SELECT C.COMCD_NM FROM SYS_CODE C WHERE C.CLASS_CD = 'CHM003' AND C.COMCD_CD = E.MEMBER_ST) AS MEMBER_ST_NM
+                 , B.HO_MOBIL_NO
+                 , COALESCE(E.RECV_AGREE_YN, '1') AS RECV_AGREE_YN
+                 , COALESCE(E.AD_AGREE_YN, '0') AS AD_AGREE_YN
+                 , TRUNC(MONTHS_BETWEEN(TRUNC(SYSDATE), E.BIRTH_DT) / 12) AS AGE
+                 , (SELECT MAX(T.ATTEND_DT) FROM CHM_ATTEND T WHERE T.CORP_CD = E.CORP_CD AND T.CUST_CD = E.CUST_CD AND T.ATTEND_YN = '1') AS LAST_ATTEND_DT
+              FROM CHM_MEMBER_EXT E
+                   INNER JOIN CMM_CUST B
+                           ON E.CORP_CD = B.CORP_CD
+                          AND E.CUST_CD = B.CUST_CD
+             WHERE E.CORP_CD = #{corpCd}
+            <if test="custCdList != null and custCdList.size() > 0">
+               AND E.CUST_CD IN
+                <foreach collection="custCdList" item="cd" open="(" separator="," close=")">#{cd}</foreach>
+            </if>
+            <if test="excludeDropYn != null and excludeDropYn == '1'">
+               AND E.MEMBER_ST NOT IN ('30','40','50')
+            </if>
+            <if test="parishCd != null and parishCd != ''">
+               AND E.PARISH_CD IN (SELECT X.PARISH_CD FROM CHM_PARISH X
+                                    START WITH X.CORP_CD = #{corpCd} AND X.PARISH_CD = #{parishCd}
+                                  CONNECT BY PRIOR X.PARISH_CD = X.PR_PARISH_CD AND X.CORP_CD = #{corpCd})
+            </if>
+            <if test="chmDeptCd != null and chmDeptCd != ''">
+               AND EXISTS (SELECT 1 FROM CHM_DEPT_MEMBER DM
+                            WHERE DM.CORP_CD = E.CORP_CD
+                              AND DM.CUST_CD = E.CUST_CD
+                              AND DM.CHM_DEPT_CD = #{chmDeptCd}
+                              AND DM.FR_DT <![CDATA[ <= ]]> TRUNC(SYSDATE)
+                              AND (DM.TO_DT IS NULL OR DM.TO_DT <![CDATA[ >= ]]> TRUNC(SYSDATE)))
+            </if>
+            <if test="positionCd != null and positionCd != ''">
+               AND E.POSITION_CD = #{positionCd}
+            </if>
+            <if test="memberSt != null and memberSt != ''">
+               AND E.MEMBER_ST = #{memberSt}
+            </if>
+            <if test="absentWeeks != null">
+               AND NOT EXISTS (SELECT 1 FROM CHM_ATTEND T
+                                WHERE T.CORP_CD = E.CORP_CD
+                                  AND T.CUST_CD = E.CUST_CD
+                                  AND T.ATTEND_YN = '1'
+                                  AND T.ATTEND_DT <![CDATA[ >= ]]> TRUNC(SYSDATE) - (#{absentWeeks} * 7))
+            </if>
+            <if test="ageFr != null">
+               AND TRUNC(MONTHS_BETWEEN(TRUNC(SYSDATE), E.BIRTH_DT) / 12) <![CDATA[ >= ]]> #{ageFr}
+            </if>
+            <if test="ageTo != null">
+               AND TRUNC(MONTHS_BETWEEN(TRUNC(SYSDATE), E.BIRTH_DT) / 12) <![CDATA[ <= ]]> #{ageTo}
+            </if>
+           ) X
+     ORDER BY X.PARISH_CD, X.CUST_NM, X.CUST_CD
+	</select>
+
+	<insert id="insertMsgSend">
+	<selectKey keyProperty="sendSeq" order="BEFORE" resultType="_int">
+    SELECT COALESCE(MAX(S.SEND_SEQ), 0) + 1
+      FROM CHM_MSG_SEND S
+     WHERE S.CORP_CD = #{corpCd}
+	</selectKey>
+	/* MsgSendRegMapper.xml | insertMsgSend */
+    INSERT INTO CHM_MSG_SEND (
+           CORP_CD, SEND_SEQ, CHANNEL_TP, TEMPLATE_CD, TEMPLATE_NM, SENDER_NO, MSG_TXT, AD_YN
+         , RESERVE_DATETIME, COND_TXT, TARGET_CNT, SUCCESS_CNT, FAIL_CNT, COST_AMT, SEND_ST, SEND_DATETIME
+         , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME
+    ) VALUES (
+           #{corpCd}, #{sendSeq}, #{channelTp}, #{templateCd}, #{templateNm}, #{senderNo}, #{msgTxt}, COALESCE(#{adYn}, '0')
+         , #{reserveDatetime}, #{condTxt}, COALESCE(#{targetCnt}, 0), 0, 0, 0, COALESCE(#{sendSt}, '10'), NULL
+         , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP
+    )
+	</insert>
+
+	<insert id="insertMsgSendDtl">
+	/* MsgSendRegMapper.xml | insertMsgSendDtl */
+    INSERT INTO CHM_MSG_SEND_DTL (
+           CORP_CD, SEND_SEQ, DTL_SEQ, CUST_CD, MOBIL_NO, MSG_TXT, RESULT_CD, RESULT_MSG, SEND_DATETIME
+         , INSERT_USER_ID, INSERT_DATETIME, UPDATE_USER_ID, UPDATE_DATETIME
+    ) VALUES (
+           #{corpCd}, #{sendSeq}, #{dtlSeq}, #{custCd}, #{mobilNo}, #{msgTxt}, NULL, NULL, NULL
+         , #{insertUserId}, CURRENT_TIMESTAMP, #{updateUserId}, CURRENT_TIMESTAMP
+    )
+	</insert>
+
+	<!-- 발송 이력 -->
+	<select id="selectHistoryList" resultType="erpmap">
+	/* MsgSendRegMapper.xml | selectHistoryList */
+    SELECT S.CORP_CD
+         , S.SEND_SEQ
+         , COALESCE(S.SEND_DATETIME, S.RESERVE_DATETIME, S.INSERT_DATETIME) AS SEND_DATETIME
+         , S.RESERVE_DATETIME
+         , S.CHANNEL_TP
+         , S.TEMPLATE_NM
+         , S.AD_YN
+         , S.TARGET_CNT
+         , S.SUCCESS_CNT
+         , S.FAIL_CNT
+         , S.COST_AMT
+         , S.SEND_ST
+         , CASE S.SEND_ST WHEN '10' THEN '대기' WHEN '20' THEN '발송중' WHEN '30' THEN '완료' WHEN '40' THEN '취소' ELSE S.SEND_ST END AS SEND_ST_NM
+         , COALESCE((SELECT U.USER_NM FROM SYS_USER U WHERE U.USER_ID = S.INSERT_USER_ID AND U.CORP_CD = S.CORP_CD), S.INSERT_USER_ID) AS SEND_USER_NM
+         , S.MSG_TXT
+         , S.COND_TXT
+         , S.INSERT_DATETIME
+      FROM CHM_MSG_SEND S
+     WHERE S.CORP_CD = #{corpCd}
+    <if test="histFrDt != null">
+       AND COALESCE(S.SEND_DATETIME, S.RESERVE_DATETIME, S.INSERT_DATETIME) <![CDATA[ >= ]]> TRUNC(#{histFrDt})
+    </if>
+    <if test="histToDt != null">
+       AND COALESCE(S.SEND_DATETIME, S.RESERVE_DATETIME, S.INSERT_DATETIME) <![CDATA[ < ]]> TRUNC(#{histToDt}) + 1
+    </if>
+     ORDER BY S.SEND_SEQ DESC
+	</select>
+
+	<select id="selectHistoryDtlList" resultType="erpmap">
+	/* MsgSendRegMapper.xml | selectHistoryDtlList */
+    SELECT D.CORP_CD
+         , D.SEND_SEQ
+         , D.DTL_SEQ
+         , D.CUST_CD
+         , (SELECT B.CUST_NM FROM CMM_CUST B WHERE B.CORP_CD = D.CORP_CD AND B.CUST_CD = D.CUST_CD) AS CUST_NM
+         , D.MOBIL_NO
+         , D.MSG_TXT
+         , D.RESULT_CD
+         , CASE WHEN D.RESULT_CD IS NULL THEN '대기' WHEN D.RESULT_CD = '0000' THEN '성공' ELSE '실패' END AS RESULT_NM
+         , D.RESULT_MSG
+         , D.SEND_DATETIME
+      FROM CHM_MSG_SEND_DTL D
+     WHERE D.CORP_CD = #{corpCd}
+       AND D.SEND_SEQ = #{sendSeq}
+     ORDER BY D.DTL_SEQ
+	</select>
+</mapper>

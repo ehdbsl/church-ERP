@@ -1,0 +1,84 @@
+<div ng-controller="AgreeRegController as vm" data-ng-init="vm.vmInit(menu)"><!-- 교회 ERP 수신동의·거부 관리 (COM-04, REQ-COM-F-004) -->
+    <vm-form-title title="{{ '조회조건' | translate }}">
+        <vm-form-group>
+            <vm-form-label>{{ '교인' | translate }}</vm-form-label>
+            <vm-form-control>
+                <input type="text" class="form-control" ng-model="vm.condData.keyword" placeholder="{{ '교인번호/성명/휴대폰' | translate }}" ng-keydown="$event.keyCode == 13 && vm.query()">
+            </vm-form-control>
+            <vm-form-label>{{ '채널' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-combo option-first="all" ng-model="vm.condData.channelTp" combo-data="vm.channelComboData"></vm-combo>
+            </vm-form-control>
+            <vm-form-label>{{ '동의 상태' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-combo option-first="all" ng-model="vm.condData.agreeYn" combo-data="vm.agreeComboData"></vm-combo>
+            </vm-form-control>
+        </vm-form-group>
+        <vm-form-group>
+            <vm-form-label>{{ '광고성' | translate }}</vm-form-label>
+            <vm-form-control>
+                <vm-combo option-first="all" ng-model="vm.condData.adAgreeYn" combo-data="vm.agreeComboData"></vm-combo>
+            </vm-form-control>
+            <vm-form-label></vm-form-label>
+            <vm-form-control colspan="3">
+                <label class="checkbox-inline"><input type="checkbox" ng-model="vm.condData.includeDropYn" ng-true-value="'1'" ng-false-value="'0'"> {{ '이명·별세·탈퇴 포함' | translate }}</label>
+                <button class="btn m-l-10" type="button" ng-click="vm.openBulkRequest()">{{ '일괄 동의 요청(알림톡)' | translate }}</button>
+                <button class="btn" type="button" ng-click="vm.uploadExcel()">{{ '엑셀 업로드' | translate }}</button>
+            </vm-form-control>
+        </vm-form-group>
+        <vm-form-group>
+            <vm-form-label>{{ '현황' | translate }}</vm-form-label>
+            <vm-form-control colspan="5">
+                <span>{{ '전체 교인' | translate }} <b>{{vm.summary.totalCnt | number}}</b>명 &nbsp;|&nbsp;
+                    {{ '알림톡·SMS 동의' | translate }} <b class="text-primary">{{vm.summary.recvCnt | number}}</b>명 ({{vm.pct(vm.summary.recvCnt)}}%) &nbsp;|&nbsp;
+                    {{ '광고성 동의' | translate }} <b class="text-primary">{{vm.summary.adCnt | number}}</b>명 ({{vm.pct(vm.summary.adCnt)}}%) &nbsp;|&nbsp;
+                    {{ '수신 거부' | translate }} <b class="text-danger">{{vm.summary.refuseCnt | number}}</b>명 ({{ '발송 자동 제외' | translate }}) &nbsp;|&nbsp;
+                    {{ '휴대폰 없음' | translate }} <b>{{vm.summary.noMobileCnt | number}}</b>명</span>
+            </vm-form-control>
+        </vm-form-group>
+    </vm-form-title>
+
+    <div class="row">
+        <div class="col-md-8">
+            <vm-grid vm="vm" control-name="flex" vm-grid-form-id="flexForm" vm-title="{{ '교인별 수신동의' | translate }}" is-read-only="false" allow-add-new="false">
+                <wj-flex-grid-column binding="corpCd" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="custCd" header="{{ '교인번호' | translate }}" width="100" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="custNm" header="{{ '성명' | translate }}" width="90" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="parishNm" header="{{ '교구' | translate }}" width="100" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="hoMobilNo" header="{{ '휴대폰' | translate }}" width="120" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="recvAgreeYn" header="{{ '알림톡/SMS' | translate }}" width="90" data-type="Boolean" input-type="Checkbox" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="adAgreeYn" header="{{ '광고성' | translate }}" width="70" data-type="Boolean" input-type="Checkbox" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="emailAgreeYn" header="{{ '이메일' | translate }}" width="70" data-type="Boolean" input-type="Checkbox" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="agreeDt" header="{{ '동의일' | translate }}" width="96" data-type="Date" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="agreeMethodTp" header="{{ '동의 방법' | translate }}" width="110" data-map="[{t:'SYS_CODE', c:'CHM021'}]" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="refuseDt" header="{{ '거부일' | translate }}" width="96" data-type="Date" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="histRemarkTxt" header="{{ '변경 사유(이력 비고)' | translate }}" width="180" vm-maxlength="500"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="memberStNm" visible="false"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="memberSt" header="{{ '교인상태' | translate }}" width="80" data-map="[{t:'SYS_CODE', c:'CHM003'}]" css-class="center" vm-readonly="true"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="hoEmailId" header="{{ '이메일주소' | translate }}" width="160" vm-readonly="true" vm-is-col-pick="true" visible="false"></wj-flex-grid-column>
+            </vm-grid>
+        </div>
+        <div class="col-md-4">
+            <vm-grid vm="vm" control-name="flexHist" vm-title="{{ '동의 이력' | translate }} {{vm.histTitle}}" is-read-only="true" allow-add-new="false" vm-height-resize="false" class="height-300">
+                <wj-flex-grid-column binding="agreeDatetime" header="{{ '일시' | translate }}" width="130" data-type="Date" format="{{gettextCatalog.getString('datetime')}}" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="channelNm" header="{{ '채널' | translate }}" width="90" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="agreeNm" header="{{ '변경' | translate }}" width="60" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="methodTp" header="{{ '방법' | translate }}" width="100" data-map="[{t:'SYS_CODE', c:'CHM021'}]" css-class="center"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="remarkTxt" header="{{ '비고' | translate }}" width="150"></wj-flex-grid-column>
+                <wj-flex-grid-column binding="insertUserNm" header="{{ '처리자' | translate }}" width="80"></wj-flex-grid-column>
+            </vm-grid>
+
+            <!-- 발송 제외 규칙 : 정적 안내 -->
+            <div class="panel panel-default m-t-10">
+                <div class="panel-heading"><b>{{ '발송 제외 규칙' | translate }}</b></div>
+                <div class="panel-body" style="line-height:1.9">
+                    <div>1. {{ '수신 거부자 제외 (법정)' | translate }}</div>
+                    <div>2. {{ '광고성 메시지는 광고 동의자만' | translate }}</div>
+                    <div>3. {{ '이명·별세·탈퇴 교인 제외' | translate }}</div>
+                    <div>4. {{ '휴대폰 없음 → 발송 불가 목록 생성' | translate }}</div>
+                    <div>5. {{ '21~08시 광고성 발송 차단' | translate }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
